@@ -12,7 +12,13 @@
 		'mangler-skrivetilgang': 'Du må la appen lagre aktiviteter for at opplastingen skal virke.',
 		avvist: 'Strava avviste tilkoblingen. Prøv igjen.'
 	};
-	const problem = $derived(data.problem ? (problems[data.problem] ?? 'Noe gikk galt.') : undefined);
+	const problem = $derived(
+		data.problem
+			? Object.hasOwn(problems, data.problem)
+				? problems[data.problem]
+				: 'Noe gikk galt.'
+			: undefined
+	);
 </script>
 
 <section class="card strava">

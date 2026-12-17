@@ -146,9 +146,8 @@ export const actions = {
 
 	syncStrava: async ({ request }) => {
 		const sessionId = Number((await request.formData()).get('session_id'));
-		if (!strava) return fail(404, { stravaError: 'Strava er ikke satt opp' });
-		if (!strava.store.getUpload(sessionId))
-			return fail(404, { stravaError: 'Fant ikke opplastingen' });
+		if (!strava) return fail(404);
+		if (!strava.store.getUpload(sessionId)) return fail(404);
 
 		await strava.sync.resolveUpload(sessionId);
 		// The person pressing the button has seen the upload as unconfirmed and accepts a duplicate

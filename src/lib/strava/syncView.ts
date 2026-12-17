@@ -11,6 +11,7 @@ export type UploadRow = {
 export type SyncView =
 	| { kind: 'hidden' }
 	| { kind: 'sending' }
+	| { kind: 'stalled' }
 	| { kind: 'done'; url: string }
 	| { kind: 'unconfirmed' }
 	| { kind: 'failed'; reason: string }
@@ -36,6 +37,8 @@ export const syncView = ({
 	if (!enabled || !upload) return { kind: 'hidden' };
 	switch (upload.status) {
 		case 'pending':
+			// Queued with the session; a restart before the upload began leaves it here for good
+			return nowMs - upload.updatedAt > STALE_UPLOAD_MS ? { kind: 'stalled' } : { kind: 'sending' };
 		case 'processing':
 			return { kind: 'sending' };
 		case 'uploading':

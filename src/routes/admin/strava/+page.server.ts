@@ -17,7 +17,7 @@ export const load: PageServerLoad = ({ url }) => {
 };
 
 export const actions = {
-	connect: ({ cookies, url }) => {
+	connect: ({ cookies }) => {
 		if (!strava) return fail(404, { stravaError: 'Strava er ikke satt opp' });
 		const state = newState();
 		cookies.set(STATE_COOKIE, state, {
@@ -25,7 +25,7 @@ export const actions = {
 			httpOnly: true,
 			// Strava sends the browser back with a top-level GET, which Strict would not carry
 			sameSite: 'lax',
-			secure: url.protocol === 'https:',
+			secure: process.env.NODE_ENV === 'production',
 			maxAge: STATE_TTL_SECONDS
 		});
 		redirect(303, strava.client.authorizeUrl(state));

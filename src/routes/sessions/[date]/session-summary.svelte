@@ -42,9 +42,9 @@
 
 	const POLL_EVERY_MS = 3000;
 	const MAX_POLLS = 40;
-	let polls = 0;
 	$effect(() => {
 		if (view?.kind !== 'sending') return;
+		let polls = 0;
 		const timer = setInterval(async () => {
 			if (++polls > MAX_POLLS) return clearInterval(timer);
 			const response = await fetch(resolve('/sessions/[date]/strava', { date })).catch(() => null);
@@ -70,6 +70,8 @@
 				{:else if view.kind === 'done'}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address on Strava, not a route of this app -->
 					Lagt ut på Strava · <a href={view.url} rel="external noreferrer">Åpne</a>
+				{:else if view.kind === 'stalled'}
+					Sendingen til Strava ble ikke startet.
 				{:else if view.kind === 'unconfirmed'}
 					Sendt, men ikke bekreftet. Sjekk Strava før du prøver igjen.
 				{:else if view.kind === 'reconnect'}
@@ -78,7 +80,7 @@
 					Ikke sendt til Strava: {view.reason}
 				{/if}
 			</p>
-			{#if view.kind === 'failed' || view.kind === 'unconfirmed' || view.kind === 'reconnect'}
+			{#if view.kind === 'failed' || view.kind === 'stalled' || view.kind === 'unconfirmed' || view.kind === 'reconnect'}
 				<form method="POST" action="?/syncStrava" use:enhance>
 					<input type="hidden" name="session_id" value={sessionId} />
 					<button type="submit">Prøv igjen</button>
