@@ -1,4 +1,5 @@
 import { normalizeWeight } from '$lib/core';
+import { plannedMainSets } from '$lib/mainSets';
 import { isIsoDate, today } from '$lib/date';
 import { parseDecimal, parseWholeNumber } from '$lib/format';
 import { lastBlockCreatedAt, updateTrainingMaxes } from '$lib/planning/db.server';
@@ -272,35 +273,7 @@ LIMIT 1` as { weight: number; reps: number } | undefined;
 	const mainLift: MainLift = {
 		name: translateLiftName(session.liftName),
 		warmupSets: [],
-		sets: [
-			{
-				reps: session.set_1_reps,
-				weight: normalizeWeight(trainingMax * session.set_1_percentage),
-				isAmrap: false
-			},
-			{
-				reps: session.set_2_reps,
-				weight: normalizeWeight(trainingMax * session.set_2_percentage),
-				isAmrap: false
-			},
-			{
-				reps: Math.abs(session.set_3_reps),
-				weight: normalizeWeight(trainingMax * session.set_3_percentage),
-				isAmrap: session.set_3_reps < 0,
-				recordsReps: session.set_3_reps < 0
-			},
-			...(session.set_4_reps && session.set_4_percentage
-				? [
-						{
-							reps: Math.abs(session.set_4_reps),
-							weight: normalizeWeight(trainingMax * session.set_4_percentage),
-							isAmrap: session.set_4_reps < 0,
-							// A missed rep at the full training max means it is too heavy
-							recordsReps: session.set_4_reps < 0 || session.set_4_percentage >= 1
-						}
-					]
-				: [])
-		],
+		sets: plannedMainSets(session, trainingMax),
 		supplemental
 	};
 
