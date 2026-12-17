@@ -110,6 +110,18 @@ describe('loadActivityInput', () => {
 			expect(result.ok && result.value.startTime.toISOString()).toBe('2026-12-01T16:00:00.000Z');
 		});
 
+		it('when the session has a comment, then it is passed on', () => {
+			// Arrange
+			completedSquat();
+			db.exec("UPDATE workout_sessions SET notes = 'Kjentes tungt i dag'");
+
+			// Act
+			const result = loadActivityInput(db, 1);
+
+			// Assert
+			expect(result.ok && result.value.notes).toBe('Kjentes tungt i dag');
+		});
+
 		it('when the session has no start time, then it starts at noon on the day it was completed', () => {
 			// Arrange
 			completedSquat({ startedAt: null });

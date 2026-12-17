@@ -10,6 +10,7 @@ type SessionRow = {
 	status: string;
 	completed_date: string | null;
 	started_at: string | null;
+	notes: string | null;
 	duration_seconds: number | null;
 	liftName: string;
 	current_training_max: number;
@@ -52,7 +53,7 @@ export const loadActivityInput = (
 ): Result<ActivityInput, string> => {
 	const session = db
 		.prepare(
-			`SELECT s.status, s.completed_date, s.started_at, s.duration_seconds,
+			`SELECT s.status, s.completed_date, s.started_at, s.notes, s.duration_seconds,
 			   lifts.name AS liftName, lifts.current_training_max,
 			   week.set_1_percentage, week.set_1_reps, week.set_2_percentage, week.set_2_reps,
 			   week.set_3_percentage, week.set_3_reps, week.set_4_percentage, week.set_4_reps,
@@ -140,6 +141,7 @@ export const loadActivityInput = (
 		durationSeconds: session.duration_seconds,
 		mainSets,
 		supplemental,
+		notes: session.notes,
 		assistance
 	});
 };

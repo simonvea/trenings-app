@@ -116,7 +116,8 @@ right.
 
 - Completed sessions are uploaded as a JSON activity (`data_type=json`; Strava lists only fit/tcx/gpx
   in its docs, but the endpoint accepts JSON). Only work actually done is sent: no warmups and no
-  training max. Sets before the top set and the supplemental count as done as planned.
+  training max. The title is `Styrke: <lift>` (e.g. `Styrke: Knebøy`); the description is the
+  session's comment, then notes on exercises left out or estimated. Sets before the top set and the supplemental count as done as planned.
 - Env `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_REDIRECT_URI`
   (`https://trening.opheimutvikling.no/admin/strava/callback`; it cannot be derived because the
   compose `ORIGIN` is `http://localhost:3000`). Unset: sync is off. The Strava app's callback domain

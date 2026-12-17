@@ -15,6 +15,7 @@ const input = (overrides: Partial<ActivityInput> = {}): ActivityInput => ({
 		{ reps: 8, weight: 85 }
 	],
 	supplemental: undefined,
+	notes: null,
 	assistance: [],
 	...overrides
 });
@@ -187,6 +188,31 @@ describe('buildActivity', () => {
 			// Assert
 			expect(description).toContain('Dumbbell Row');
 			expect(description).toMatch(/anslått/);
+		});
+
+		it('when the session has a comment, then it is the description', () => {
+			// Arrange
+			const overrides = { notes: 'Kjentes tungt i dag' };
+
+			// Act
+			const { description } = built(overrides);
+
+			// Assert
+			expect(description).toBe('Kjentes tungt i dag');
+		});
+
+		it('when there is a comment and a note about a left out exercise, then the comment comes first', () => {
+			// Arrange
+			const overrides = {
+				notes: 'Kjentes tungt i dag',
+				assistance: [{ name: 'Zercher Squat', weight: 40, repsPerSet: [8], approximated: false }]
+			};
+
+			// Act
+			const { description } = built(overrides);
+
+			// Assert
+			expect(description).toBe('Kjentes tungt i dag\nIkke med i loggen: Zercher Squat.');
 		});
 
 		it('when everything was mapped and exact, then the description is empty', () => {

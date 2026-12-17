@@ -13,6 +13,8 @@ export type ActivityInput = {
 	durationSeconds: number | null;
 	mainSets: PerformedSet[];
 	supplemental: { sets: number; reps: number; weight: number } | undefined;
+	// The comment written when the session was completed
+	notes: string | null;
 	assistance: {
 		name: string;
 		weight: number | null;
@@ -103,7 +105,7 @@ export const buildActivity = (input: ActivityInput): Result<Activity, string> =>
 
 	return ok({
 		name: `Styrke: ${translateLiftName(input.liftName)}`,
-		description: describeGaps(unmapped, approximated),
+		description: describeGaps(input.notes, unmapped, approximated),
 		externalId: externalIdOf(input.sessionId),
 		file: {
 			version: '1.0',
@@ -115,8 +117,9 @@ export const buildActivity = (input: ActivityInput): Result<Activity, string> =>
 	});
 };
 
-const describeGaps = (unmapped: string[], approximated: string[]): string =>
+const describeGaps = (notes: string | null, unmapped: string[], approximated: string[]): string =>
 	[
+		notes ?? '',
 		unmapped.length > 0 ? `Ikke med i loggen: ${unmapped.join(', ')}.` : '',
 		approximated.length > 0 ? `Reps per sett er anslått for: ${approximated.join(', ')}.` : ''
 	]
