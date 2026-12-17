@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addDays,
+	localNoon,
 	formatDayHeading,
 	formatShortDate,
 	formatWeekdayShort,
@@ -119,5 +120,18 @@ describe('formatWeekdayShort', () => {
 
 		// Assert
 		expect(weekday).toBe('man.');
+	});
+});
+
+describe('localNoon', () => {
+	it('when given a day, then it is twelve o clock local time on that day', () => {
+		// Arrange
+		const day = '2026-03-29';
+
+		// Act
+		const noon = localNoon(day);
+
+		// Assert
+		expect([toIsoDate(noon), noon.getHours()]).toEqual([day, 12]);
 	});
 });

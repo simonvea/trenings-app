@@ -23,6 +23,13 @@ export const isIsoDate = (iso: string): boolean =>
 export const localDateOfUtcTimestamp = (timestamp: string): string =>
 	toIsoDate(new Date(`${timestamp.replace(' ', 'T')}Z`));
 
+// Sessions logged before the start time was stored get noon, so the activity lands on the right day
+export const localNoon = (iso: string): Date => {
+	const day = parseIsoDate(iso);
+	day.setHours(12);
+	return day;
+};
+
 export const today = (): string => toIsoDate(new Date());
 
 export const addDays = (iso: string, days: number): string => {

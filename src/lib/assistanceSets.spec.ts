@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLastTime, parseSetReps, totalsOf } from './assistanceSets';
+import { evenSplit, formatLastTime, parseSetReps, totalsOf } from './assistanceSets';
 
 describe('totalsOf', () => {
 	describe('given the reps of each set', () => {
@@ -88,6 +88,43 @@ describe('parseSetReps', () => {
 
 			// Assert
 			expect(reps).toEqual([6]);
+		});
+	});
+});
+
+describe('evenSplit', () => {
+	describe('given only the totals of a session logged before reps per set were stored', () => {
+		it('when the reps divide evenly, then every set gets the same', () => {
+			// Arrange
+			const totals = { sets: 3, reps: 18 };
+
+			// Act
+			const repsPerSet = evenSplit(totals);
+
+			// Assert
+			expect(repsPerSet).toEqual([6, 6, 6]);
+		});
+
+		it('when the reps do not divide evenly, then the first sets get the extra reps', () => {
+			// Arrange
+			const totals = { sets: 3, reps: 17 };
+
+			// Act
+			const repsPerSet = evenSplit(totals);
+
+			// Assert
+			expect(repsPerSet).toEqual([6, 6, 5]);
+		});
+
+		it('when there are fewer reps than sets, then the empty sets are dropped', () => {
+			// Arrange
+			const totals = { sets: 3, reps: 2 };
+
+			// Act
+			const repsPerSet = evenSplit(totals);
+
+			// Assert
+			expect(repsPerSet).toEqual([1, 1]);
 		});
 	});
 });

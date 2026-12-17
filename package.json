@@ -5,7 +5,8 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "vite build && npm run build:scripts",
+		"build:scripts": "esbuild scripts/strava-backfill.ts --bundle --platform=node --format=esm --target=node24 --outfile=build/strava-backfill.mjs --log-level=warning",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -13,7 +14,8 @@
 		"format": "prettier --write .",
 		"lint": "prettier --check . && eslint .",
 		"test:unit": "vitest",
-		"test": "npm run test:unit -- --run"
+		"test": "npm run test:unit -- --run",
+		"strava:backfill": "npm run build:scripts --silent && node build/strava-backfill.mjs"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^1.4.0",
@@ -23,6 +25,7 @@
 		"@sveltejs/vite-plugin-svelte": "^6.2.0",
 		"@types/node": "^24.9.1",
 		"@vitest/browser": "^3.2.4",
+		"esbuild": "^0.25.10",
 		"eslint": "^9.36.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.12.4",

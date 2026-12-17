@@ -3,7 +3,7 @@ import { env } from '$env/dynamic/private';
 import { building } from '$app/environment';
 import { migrate } from './migrations';
 
-let db: DatabaseSync;
+export let db: DatabaseSync;
 export let sql: SQLTagStore;
 
 if (!building) {
