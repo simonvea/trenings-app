@@ -105,6 +105,9 @@
 				completedDate={session.session_completed_date ?? undefined}
 				durationSeconds={session.duration_seconds}
 				notes={session.session_notes}
+				date={params.date}
+				sessionId={session.session_id}
+				strava={data.stravaView}
 				mainWork={data.history.mainWork}
 				assistanceWork={data.history.assistanceWork}
 			/>

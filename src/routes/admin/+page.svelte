@@ -207,6 +207,13 @@
 	<form class="logout" method="POST" action={resolve('/logout')}>
 		<button type="submit" class="btn btn-secondary">Logg ut</button>
 	</form>
+
+	<section>
+		<div class="heading">
+			<h2 class="section-title">Strava</h2>
+			<a class="btn" href={resolve('/admin/strava')}>Tilkobling</a>
+		</div>
+	</section>
 </div>
 
 <style>

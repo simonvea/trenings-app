@@ -232,6 +232,11 @@
 	<input type="hidden" name="session_id" value={sessionId} />
 	<input type="hidden" name="training_max" value={trainingMax} />
 	<input type="hidden" name="duration_seconds" value={durationSeconds(timer) ?? ''} />
+	<input
+		type="hidden"
+		name="started_at"
+		value={timer.kind === 'running' ? new Date(timer.startedAt).toISOString() : ''}
+	/>
 	<fieldset>
 		{#if warmupSets.length > 0}
 			<section class="card group">

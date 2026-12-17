@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import { formatDayHeading } from '$lib/date';
+	import type { SyncView } from '$lib/strava/syncView';
 	import { formatDuration, formatKg, formatReps, formatSupplemental } from '$lib/format';
 	import type { AssistanceExerciseDb, AssistanceWorkDb, MainLift, MainWorkDb } from '$lib/types';
 
@@ -8,14 +11,47 @@
 		completedDate: string | undefined;
 		durationSeconds: number | null;
 		notes: string | null;
+		date: string;
+		sessionId: number;
+		strava: SyncView | undefined;
 		mainWork: MainWorkDb[];
 		assistanceWork: (AssistanceWorkDb & Pick<AssistanceExerciseDb, 'name'>)[];
 	};
 
-	const { mainLift, completedDate, durationSeconds, notes, mainWork, assistanceWork }: Props =
-		$props();
+	const {
+		mainLift,
+		completedDate,
+		durationSeconds,
+		notes,
+		date,
+		sessionId,
+		strava,
+		mainWork,
+		assistanceWork
+	}: Props = $props();
 
 	const supplementalDone = $derived(mainWork.some((w) => w.supplemental_done));
+
+	// What the status endpoint last said, until the page itself loads a newer state
+	let polled = $state<SyncView>();
+	$effect(() => {
+		void strava;
+		polled = undefined;
+	});
+	const view = $derived(polled ?? strava);
+
+	const POLL_EVERY_MS = 3000;
+	const MAX_POLLS = 40;
+	let polls = 0;
+	$effect(() => {
+		if (view?.kind !== 'sending') return;
+		const timer = setInterval(async () => {
+			if (++polls > MAX_POLLS) return clearInterval(timer);
+			const response = await fetch(resolve('/sessions/[date]/strava', { date })).catch(() => null);
+			if (response?.ok) polled = await response.json();
+		}, POLL_EVERY_MS);
+		return () => clearInterval(timer);
+	});
 </script>
 
 <section class="card summary">
@@ -25,6 +61,30 @@
 			<span class="num">· {formatDuration(durationSeconds)}</span>
 		{/if}
 	</p>
+
+	{#if view && view.kind !== 'hidden'}
+		<div class="strava" class:problem={view.kind === 'failed' || view.kind === 'reconnect'}>
+			<p role="status">
+				{#if view.kind === 'sending'}
+					Sender til Strava …
+				{:else if view.kind === 'done'}
+					Lagt ut på Strava · <a href={view.url} rel="external noreferrer">Åpne</a>
+				{:else if view.kind === 'unconfirmed'}
+					Sendt, men ikke bekreftet. Sjekk Strava før du prøver igjen.
+				{:else if view.kind === 'reconnect'}
+					Strava-tilkoblingen må fornyes · <a href={resolve('/admin/strava')}>Koble til på nytt</a>
+				{:else}
+					Ikke sendt til Strava: {view.reason}
+				{/if}
+			</p>
+			{#if view.kind === 'failed' || view.kind === 'unconfirmed' || view.kind === 'reconnect'}
+				<form method="POST" action="?/syncStrava" use:enhance>
+					<input type="hidden" name="session_id" value={sessionId} />
+					<button type="submit">Prøv igjen</button>
+				</form>
+			{/if}
+		</div>
+	{/if}
 
 	<h2 class="section-title">Arbeidssett</h2>
 	<ul>
@@ -90,6 +150,26 @@
 		background: var(--success-soft);
 		color: var(--success);
 		font-weight: 700;
+	}
+
+	.strava {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin: 0 0 0.5rem;
+		padding: 0.5rem 0.8rem;
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		border: 1px solid var(--border);
+	}
+
+	.strava p {
+		margin: 0;
+	}
+
+	.strava.problem {
+		border-color: var(--danger);
 	}
 
 	ul {
