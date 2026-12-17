@@ -159,6 +159,18 @@ describe('strava store', () => {
 			expect(explicit).toBe(false);
 		});
 
+		it('when a slow poll reports processing after the upload is done, then it stays done', () => {
+			// Arrange
+			store.claimUpload(1, NOW, { reclaimStale: false });
+			store.markDone(1, 99, NOW);
+
+			// Act
+			store.markProcessing(1, 18291, NOW + 1);
+
+			// Assert
+			expect(store.getUpload(1)?.status).toBe('done');
+		});
+
 		it('when Strava is still processing, then the upload id is kept and the row can be resolved later', () => {
 			// Arrange
 			store.claimUpload(1, NOW, { reclaimStale: false });

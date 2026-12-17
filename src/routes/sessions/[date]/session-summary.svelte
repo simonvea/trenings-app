@@ -42,8 +42,10 @@
 
 	const POLL_EVERY_MS = 3000;
 	const MAX_POLLS = 40;
+	// A boolean, so a poll that brings the same state does not restart the effect and its count
+	const sending = $derived(view?.kind === 'sending');
 	$effect(() => {
-		if (view?.kind !== 'sending') return;
+		if (!sending) return;
 		let polls = 0;
 		const timer = setInterval(async () => {
 			if (++polls > MAX_POLLS) return clearInterval(timer);

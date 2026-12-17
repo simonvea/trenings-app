@@ -111,9 +111,11 @@ export const createStravaStore = (db: DatabaseSync) => ({
 		return changes === 1;
 	},
 
+	// Only while the upload is still open: a slow poll must not undo a result already recorded
 	markProcessing: (sessionId: number, stravaUploadId: number, nowMs: number): void => {
 		db.prepare(
-			`UPDATE strava_uploads SET status = 'processing', strava_upload_id = ?, updated_at = ? WHERE session_id = ?`
+			`UPDATE strava_uploads SET status = 'processing', strava_upload_id = ?, updated_at = ?
+			 WHERE session_id = ? AND status IN ('uploading', 'processing')`
 		).run(stravaUploadId, nowMs, sessionId);
 	},
 

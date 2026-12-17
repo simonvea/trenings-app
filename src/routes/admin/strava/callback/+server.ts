@@ -25,5 +25,5 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	if (!tokens.ok) return back('avvist');
 
 	strava.store.saveConnection({ ...tokens.value, scope });
-	redirect(303, '/admin/strava?koblet=1');
+	redirect(303, '/admin/strava');
 };

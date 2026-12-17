@@ -89,7 +89,8 @@ export const buildActivity = (input: ActivityInput): Result<Activity, string> =>
 
 	const elapsed = input.durationSeconds ?? planned.length * ESTIMATED_SECONDS_PER_SET;
 	const spacing = Math.floor(elapsed / planned.length);
-	const setDuration = Math.min(MAX_SET_DURATION_SECONDS, spacing);
+	// A session shorter than its number of sets would otherwise give sets of 0 seconds
+	const setDuration = Math.max(1, Math.min(MAX_SET_DURATION_SECONDS, spacing));
 	const startMs = input.startTime.getTime();
 
 	const sets: StravaSet[] = planned.map(({ exerciseType, reps, weight }, index) => ({
