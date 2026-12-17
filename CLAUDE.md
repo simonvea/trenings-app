@@ -45,7 +45,9 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 - `strava_connection` (the one connected Strava account and its tokens, stored as issued) and
   `strava_uploads` (one row per session sent: `pending` / `uploading` / `processing` / `done` /
   `failed`). The row is claimed before uploading, which is what keeps a retry from uploading twice.
-  `workout_sessions.started_at` is the UTC start from the phone's timer; null before migration 012
+  `workout_sessions.started_at` is the UTC start from the phone's timer; null before migration 012.
+  `workout_sessions.parallel_session_id` is the other session done alongside this one (alternating
+  sets), recorded by the phone on completion; no foreign key, followed in both directions
 - `day_plan_entries` - How each weekday should run (walks, work, commute, training), one weekly
   template keyed by weekday, not by date
 
@@ -130,6 +132,13 @@ right.
   time and the same day become one activity (`Styrke: Knebøy + Roing · 5/3/1+`, the second part
   starting where the first ended); a session with a recorded start time is never combined. In the app
   each session is its own activity; those without a start time get noon on their day, an hour later for each further such session that day (Strava rejects two uploads with the same start time as duplicates)
+- Two workouts done side by side go up as one activity, back to back. On submit the phone looks in
+  localStorage for another session's running timer (`parallelSession.ts`: today, a set or the start
+  within 30 minutes) and sends it as `parallel_session_id`; the server checks it. The first session
+  to finish stays `pending` (shown as "Venter på …") and the second sends both, because Strava cannot
+  merge or delete activities afterwards (`parallel.ts`, `uploadPlan`). "Send nå" sends a held session
+  by itself; after 6 hours the page shows it as not started instead. Both limits are guesses. If the
+  phone could not tell (cleared storage, a timer reset) the two go up as separate activities
 - **Never call the real Strava API from tests, scripts you run while developing, or review.** Use an
   injected fake `fetch`; for a running app, preload a fake that answers strava.com requests locally
   (and do not leave real `STRAVA_*` values in a development `.env`)
