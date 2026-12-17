@@ -138,7 +138,8 @@ right.
   to finish stays `pending` (shown as "Venter på …") and the second sends both, because Strava cannot
   merge or delete activities afterwards (`parallel.ts`, `uploadPlan`). "Send nå" sends a held session
   by itself; after 6 hours the page shows it as not started instead. Both limits are guesses. If the
-  phone could not tell (cleared storage, a timer reset) the two go up as separate activities
+  phone could not tell (cleared storage, a timer reset), or the two finish on different days, they go
+  up as separate activities and the held one waits for its button
 - **Never call the real Strava API from tests, scripts you run while developing, or review.** Use an
   injected fake `fetch`; for a running app, preload a fake that answers strava.com requests locally
   (and do not leave real `STRAVA_*` values in a development `.env`)
