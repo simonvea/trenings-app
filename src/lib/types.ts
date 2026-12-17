@@ -137,6 +137,7 @@ export type WorkoutSessionsDb = {
 	status: 'planned' | 'completed' | 'skipped';
 	notes?: string;
 	duration_seconds: number | null;
+	parallel_session_id?: number | null;
 	created_at: string;
 };
 

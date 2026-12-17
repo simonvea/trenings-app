@@ -2,7 +2,8 @@
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { today } from '$lib/date';
-	import { browserStorage, clearDrafts, readDraft, writeDraft } from '$lib/draft';
+	import { browserStorage, clearDrafts, readDraft, readDrafts, writeDraft } from '$lib/draft';
+	import { runningPartner } from '$lib/parallelSession';
 	import {
 		formatClock,
 		formatKg,
@@ -209,6 +210,14 @@
 	onkeydown={focusNextOnEnter}
 	use:enhance={({ formData }) => {
 		formData.set('completed_date', today());
+		// Read now, not at load: the other session's timer may have started after this page opened
+		const partner = runningPartner(
+			readDrafts(browserStorage(), 'session-'),
+			sessionId,
+			Date.now(),
+			today()
+		);
+		formData.set('parallel_session_id', partner === undefined ? '' : String(partner));
 		submitting = true;
 		saveError = '';
 		return async ({ result, update }) => {

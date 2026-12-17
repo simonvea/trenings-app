@@ -52,3 +52,24 @@ export const clearDrafts = (storage: DraftStorage | undefined, prefix: string): 
 		// Nothing to do: a stale draft is ignored once the session is completed
 	}
 };
+
+// Every readable draft whose key starts with the prefix. Never throws, like the rest of the drafts.
+export const readDrafts = (
+	storage: DraftStorage | undefined,
+	prefix: string
+): [key: string, value: unknown][] => {
+	if (!storage) return [];
+	try {
+		const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+		return keys.flatMap((key) => {
+			if (!key?.startsWith(prefix)) return [];
+			try {
+				return [[key, JSON.parse(storage.getItem(key) ?? 'null')] as [string, unknown]];
+			} catch {
+				return [];
+			}
+		});
+	} catch {
+		return [];
+	}
+};

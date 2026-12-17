@@ -14,7 +14,8 @@ export function completeMainWorkout({
 	trainingMax,
 	completedDate,
 	durationSeconds,
-	startedAt
+	startedAt,
+	parallelSessionId
 }: {
 	sessionId: number;
 	setNumber: number;
@@ -29,6 +30,7 @@ export function completeMainWorkout({
 	completedDate: string;
 	durationSeconds: number | null;
 	startedAt: string | null;
+	parallelSessionId: number | null;
 }) {
 	const amrap = isAmrap ? 1 : 0;
 	const supplementalDone = hasDoneSupplemental ? 1 : 0;
@@ -37,7 +39,7 @@ export function completeMainWorkout({
      VALUES (${sessionId},${setNumber},${plannedWeight},${plannedReps},${actualWeight},${actualReps},${amrap},${supplementalDone},${trainingMax})
 `;
 
-	sql.run`UPDATE workout_sessions SET status = 'completed', completed_date = ${completedDate}, notes = ${notes || null}, duration_seconds = ${durationSeconds}, started_at = ${startedAt} WHERE id = ${sessionId}`;
+	sql.run`UPDATE workout_sessions SET status = 'completed', completed_date = ${completedDate}, notes = ${notes || null}, duration_seconds = ${durationSeconds}, started_at = ${startedAt}, parallel_session_id = ${parallelSessionId} WHERE id = ${sessionId}`;
 }
 
 export function addAssistanceWork({

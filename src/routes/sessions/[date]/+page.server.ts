@@ -33,6 +33,7 @@ import { translateLiftName } from '$lib/helpers';
 import { sql, transaction } from '$lib/server/db';
 import { parseSetReps } from '$lib/assistanceSets';
 import { addAssistanceWork, completeMainWorkout } from '$lib/server/transactions';
+import { acceptedPartner } from '$lib/parallelSession';
 import { parseStartedAt } from '$lib/startedAt';
 import { strava, stravaViewOf } from '$lib/strava/app.server';
 
@@ -101,6 +102,17 @@ export const actions = {
 			completedDate,
 			new Date()
 		);
+		const sentPartner = parseWholeNumber(String(data.get('parallel_session_id') ?? ''));
+		const partner =
+			sql.get`SELECT status, completed_date FROM workout_sessions WHERE id = ${sentPartner}` as
+				| { status: string; completed_date: string | null }
+				| undefined;
+		const parallelSessionId = acceptedPartner(
+			sentPartner,
+			sessionId,
+			partner && { status: partner.status, completedDate: partner.completed_date },
+			completedDate
+		);
 
 		// Assistance work, one slot per planned exercise
 		const assistance = data.getAll('assistance_slot').map((slot) => ({
@@ -125,7 +137,8 @@ export const actions = {
 				trainingMax,
 				completedDate,
 				durationSeconds,
-				startedAt
+				startedAt,
+				parallelSessionId
 			});
 
 			for (const { exerciseId, weight, reps } of assistance) {
