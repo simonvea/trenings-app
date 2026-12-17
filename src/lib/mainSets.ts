@@ -1,6 +1,7 @@
 import { normalizeWeight } from './core';
 import type { Set, WeekTemplateDb } from './types';
 
+// The 7th week fourth set is NULL in the database and undefined in the plain types
 export type WeekSets = Pick<
 	WeekTemplateDb,
 	| 'set_1_percentage'
@@ -9,9 +10,7 @@ export type WeekSets = Pick<
 	| 'set_2_reps'
 	| 'set_3_percentage'
 	| 'set_3_reps'
-	| 'set_4_percentage'
-	| 'set_4_reps'
->;
+> & { set_4_percentage?: number | null; set_4_reps?: number | null };
 
 // The work sets of a week at a training max. Shared by the session page and the Strava payload,
 // so what is uploaded is what was shown on the phone.

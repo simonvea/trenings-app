@@ -33,6 +33,8 @@ import { translateLiftName } from '$lib/helpers';
 import { sql, transaction } from '$lib/server/db';
 import { parseSetReps } from '$lib/assistanceSets';
 import { addAssistanceWork, completeMainWorkout } from '$lib/server/transactions';
+import { parseStartedAt } from '$lib/startedAt';
+import { strava, stravaViewOf } from '$lib/strava/app.server';
 
 type SessionDb = WorkoutSessionsDb &
 	TrainingCycleDb &
@@ -66,7 +68,13 @@ export const actions = {
 			| undefined;
 		if (!saved) return fail(404, { error: 'Fant ikke økta' });
 		// A retry after lost signal may reach a session that was already saved
-		if (saved.status === 'completed') return { success: true };
+		if (saved.status === 'completed') {
+			// The first attempt may have died before it reached Strava
+			const upload = strava?.store.getUpload(sessionId);
+			if (upload && (upload.status === 'pending' || upload.status === 'failed'))
+				void strava?.sync.syncSession(sessionId);
+			return { success: true };
+		}
 		// The last main set is the one recorded: set 3, or set 4 in a 7th week
 		const setNumber = Number(data.get('top_set_number'));
 
@@ -88,6 +96,11 @@ export const actions = {
 		const sentDuration = parseWholeNumber(String(data.get('duration_seconds') ?? ''));
 		const durationSeconds =
 			sentDuration && sentDuration <= maxDurationSeconds ? sentDuration : null;
+		const startedAt = parseStartedAt(
+			String(data.get('started_at') ?? ''),
+			completedDate,
+			new Date()
+		);
 
 		// Assistance work, one slot per planned exercise
 		const assistance = data.getAll('assistance_slot').map((slot) => ({
@@ -111,16 +124,36 @@ export const actions = {
 				notes,
 				trainingMax,
 				completedDate,
-				durationSeconds
+				durationSeconds,
+				startedAt
 			});
 
 			for (const { exerciseId, weight, reps } of assistance) {
 				if (!exerciseId || reps.length === 0) continue;
 				addAssistanceWork({ sessionId, exerciseId, repsPerSet: reps, weight });
 			}
+
+			// Queued in the same commit, so a saved session is never missing its upload row
+			if (strava?.store.getConnection()) strava.store.enqueue(sessionId, Date.now());
 		});
 
+		// After the commit and not awaited: the phone should not wait for Strava, and the
+		// session is saved either way
+		void strava?.sync.syncSession(sessionId);
+
 		return { success: true };
+	},
+
+	syncStrava: async ({ request }) => {
+		const sessionId = Number((await request.formData()).get('session_id'));
+		if (!strava) return fail(404, { stravaError: 'Strava er ikke satt opp' });
+		if (!strava.store.getUpload(sessionId))
+			return fail(404, { stravaError: 'Fant ikke opplastingen' });
+
+		await strava.sync.resolveUpload(sessionId);
+		// The person pressing the button has seen the upload as unconfirmed and accepts a duplicate
+		await strava.sync.syncSession(sessionId, { reclaimStale: true });
+		return { stravaSynced: true };
 	},
 
 	// Lowering after a heavy top set, and undoing that
@@ -311,6 +344,7 @@ LIMIT 1` as { weight: number; reps: number } | undefined;
 		tmCheck,
 		tmIncrease,
 		openTest,
+		stravaView: history ? stravaViewOf(session.session_id) : undefined,
 		trainingMax,
 		oneRepMax,
 		...neighbours

@@ -4,7 +4,7 @@ import { localNoon } from '../date';
 import { plannedMainSets } from '../mainSets';
 import { err, ok, type Result } from '../result';
 import { supplementalWeight } from '../supplemental';
-import type { ActivityInput } from './payload';
+import { buildActivity, type Activity, type ActivityInput } from './payload';
 
 type SessionRow = {
 	status: string;
@@ -142,4 +142,9 @@ export const loadActivityInput = (
 		supplemental,
 		assistance
 	});
+};
+
+export const loadActivity = (db: DatabaseSync, sessionId: number): Result<Activity, string> => {
+	const input = loadActivityInput(db, sessionId);
+	return input.ok ? buildActivity(input.value) : input;
 };
