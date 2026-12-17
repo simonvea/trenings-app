@@ -1,3 +1,4 @@
+import { totalsOf } from '$lib/assistanceSets';
 import { sql } from './db';
 
 export function completeMainWorkout({
@@ -40,17 +41,21 @@ export function completeMainWorkout({
 export function addAssistanceWork({
 	sessionId,
 	exerciseId,
-	sets,
-	reps,
+	repsPerSet,
 	weight
 }: {
 	sessionId: number;
 	exerciseId: number;
-	sets: number;
-	reps: number;
+	repsPerSet: number[];
 	weight: number | null;
-	notes?: string;
 }) {
-	sql.run`INSERT INTO assistance_work (session_id, exercise_id, sets, reps, weight)
+	const { sets, reps } = totalsOf(repsPerSet);
+	const { lastInsertRowid } =
+		sql.run`INSERT INTO assistance_work (session_id, exercise_id, sets, reps, weight)
             VALUES (${sessionId}, ${exerciseId}, ${sets}, ${reps}, ${weight})`;
+
+	repsPerSet.forEach((setReps, index) => {
+		sql.run`INSERT INTO assistance_sets (assistance_work_id, set_number, reps)
+            VALUES (${lastInsertRowid}, ${index + 1}, ${setReps})`;
+	});
 }

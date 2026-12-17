@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { browserStorage, readDraft, writeDraft } from '$lib/draft';
-	import { formatKg, parseWholeNumber } from '$lib/format';
+	import { formatLastTime, type LastTime } from '$lib/assistanceSets';
+	import { parseWholeNumber } from '$lib/format';
 	import type { AssistanceExerciseDb } from '$lib/types';
 
 	type Props = {
@@ -11,7 +12,6 @@
 		planned: { exerciseId: number; sets: number; reps: number };
 		onSetLogged: () => void;
 	};
-	type LastTime = { sets: number; reps: number; weight: number };
 	type Draft = { exerciseId: number; weight: string; sets: string[] };
 
 	const isDraft = (value: unknown): value is Draft => {
@@ -104,9 +104,7 @@
 		{#if loading}
 			· henter sist …
 		{:else if lastTime}
-			· Sist {lastTime.sets} sett, {lastTime.reps} reps{lastTime.weight
-				? ` @ ${formatKg(lastTime.weight)}`
-				: ''}
+			· {formatLastTime(lastTime)}
 		{/if}
 	</p>
 

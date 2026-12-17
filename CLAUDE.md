@@ -38,6 +38,10 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 - `training_max_tests` - Heavy test sets logged on the phone, with the TM calculated from them
 - `program_templates` (+ `_cycles`, `_assistance`) - Reusable block defaults (e.g. Triumvirate), copied into a block on creation
 - `block_assistance` - Planned assistance exercises per lift for a block
+- `assistance_sets` - Reps of each set of an `assistance_work` row, in `set_number` order. Rows
+  logged before migration 011 have none, so readers fall back to `assistance_work.sets`/`.reps`.
+  Main and supplemental sets are not stored: the plan counts as done, and only the top set's
+  `main_work.actual_reps` varies
 - `day_plan_entries` - How each weekday should run (walks, work, commute, training), one weekly
   template keyed by weekday, not by date
 
@@ -46,6 +50,8 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 - `src/lib/server/db.ts` - SQLite connection using Node.js DatabaseSync, runs migrations on startup, `transaction()` helper
 - `src/lib/server/migrations/NNN_*.sql` - Schema migrations, tracked with `PRAGMA user_version`. Add a new numbered file for schema changes; never edit an applied one
 - `src/lib/planning/` - Block planning: `schedule.ts` (pure session date planning), `blockForm.ts` (form parsing/validation), `db.server.ts` (planning queries)
+- `src/lib/assistanceSets.ts` - Pure: parse typed set reps (whole numbers only), totals, and the
+  "Sist 7 · 6 · 5" last-time text
 - `src/lib/trainingMax.ts` - Pure TM rules: 1RM estimate, TM from a test, which TM to suggest
   for a new block, when to suggest lowering it after a session (a missed AMRAP: 10 % off; a set at the full
   training max below its planned reps: 85 % of the estimated 1RM), and when to raise it after a
