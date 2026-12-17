@@ -42,6 +42,10 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
   logged before migration 011 have none, so readers fall back to `assistance_work.sets`/`.reps`.
   Main and supplemental sets are not stored: the plan counts as done, and only the top set's
   `main_work.actual_reps` varies
+- `strava_connection` (the one connected Strava account and its tokens, stored as issued) and
+  `strava_uploads` (one row per session sent: `pending` / `uploading` / `processing` / `done` /
+  `failed`). The row is claimed before uploading, which is what keeps a retry from uploading twice.
+  `workout_sessions.started_at` is the UTC start from the phone's timer; null before migration 012
 - `day_plan_entries` - How each weekday should run (walks, work, commute, training), one weekly
   template keyed by weekday, not by date
 
@@ -52,6 +56,13 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 - `src/lib/planning/` - Block planning: `schedule.ts` (pure session date planning), `blockForm.ts` (form parsing/validation), `db.server.ts` (planning queries)
 - `src/lib/assistanceSets.ts` - Pure: parse typed set reps (whole numbers only), totals, and the
   "Sist 7 · 6 · 5" last-time text
+- `src/lib/strava/` - Strava sync. Pure: `payload.ts` (activity file from a performed session),
+  `exerciseTypes.ts` (seeded exercise name to Strava `exercise_type`; a test fails when a seeded
+  name has none), `token.ts`, `upload.ts`, `syncView.ts` (what the session page shows). Shell, all
+  taking an injected `fetch` or database: `client.server.ts`, `db.server.ts`, `activityInput.server.ts`
+  (rebuilds a completed session from the plan, `main_work` and `assistance_sets`), `sync.server.ts`,
+  `app.server.ts` (wiring; `strava` is undefined when the env is unset). `scripts/strava-backfill.ts`
+  sends old sessions by hand, see Strava below
 - `src/lib/trainingMax.ts` - Pure TM rules: 1RM estimate, TM from a test, which TM to suggest
   for a new block, when to suggest lowering it after a session (a missed AMRAP: 10 % off; a set at the full
   training max below its planned reps: 85 % of the estimated 1RM), and when to raise it after a
@@ -101,12 +112,29 @@ right.
 - SQLite file on the VPS host: `/opt/infra/trenings-app/data/trening.db` (bind mount to `/app/data`)
 - `DB_URL` is read at runtime (`$env/dynamic/private`)
 
+### Strava
+
+- Completed sessions are uploaded as a JSON activity (`data_type=json`; Strava lists only fit/tcx/gpx
+  in its docs, but the endpoint accepts JSON). Only work actually done is sent: no warmups and no
+  training max. Sets before the top set and the supplemental count as done as planned.
+- Env `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_REDIRECT_URI`
+  (`https://trening.opheimutvikling.no/admin/strava/callback`; it cannot be derived because the
+  compose `ORIGIN` is `http://localhost:3000`). Unset: sync is off. The Strava app's callback domain
+  must be `trening.opheimutvikling.no`. Connect on `/admin/strava`
+- Upload privacy follows the Strava account default: `/uploads` ignores a `visibility` parameter
+- `npm run strava:backfill` lists completed sessions never sent and prints their payloads;
+  `-- --send` uploads them (`--since YYYY-MM-DD`, `--session <id>`). Sessions without a stored start
+  time get noon on their day
+- **Never call the real Strava API from tests, scripts you run while developing, or review.** Use an
+  injected fake `fetch`; for a running app, preload a fake that answers strava.com requests locally
+  (and do not leave real `STRAVA_*` values in a development `.env`)
+
 ### Auth
 
 - Single user. `src/hooks.server.ts` redirects to `/login` unless the `session` cookie verifies
 - `src/lib/auth/session.ts`: stateless token `<expiresAtMs>.<hmac>`, 1 year TTL, no DB
 - Env `AUTH_PASSWORD` and `AUTH_SECRET` (required at startup). Rotate `AUTH_SECRET` to log out all devices
-- Public paths: `/login`, `/health` (docker healthcheck)
+- Public paths: `/login`, `/health` (docker healthcheck). The Strava callback is not public: it needs the session cookie like every other page
 
 # SvelteKit
 
