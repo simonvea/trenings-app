@@ -38,6 +38,20 @@ describe('syncView', () => {
 			expect(view).toEqual({ kind: 'hidden' });
 		});
 
+		it('when the upload has waited to start for longer than a request can take, then it has stalled', () => {
+			// Arrange
+			const input = {
+				...base,
+				upload: row({ status: 'pending', updatedAt: now - STALE_UPLOAD_MS - 1 })
+			};
+
+			// Act
+			const view = syncView(input);
+
+			// Assert
+			expect(view).toEqual({ kind: 'stalled' });
+		});
+
 		it.each(['pending', 'processing'] as const)(
 			'when the upload is %s, then it is sending',
 			(status) => {
