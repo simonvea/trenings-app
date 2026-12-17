@@ -175,6 +175,15 @@ export const createStravaStore = (db: DatabaseSync) => ({
 		return { self: linkedFrom(self), partner: partner && linkedFrom(partner) };
 	},
 
+	liftNameOf: (sessionId: number): string | undefined =>
+		(
+			db
+				.prepare(
+					'SELECT l.name FROM workout_sessions s JOIN lifts l ON l.id = s.lift_id WHERE s.id = ?'
+				)
+				.get(sessionId) as { name: string } | undefined
+		)?.name,
+
 	unsentSessions: ({ since }: { since?: string }): UnsentSession[] =>
 		(
 			db

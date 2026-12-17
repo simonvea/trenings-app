@@ -1,4 +1,5 @@
 import { env } from '$env/dynamic/private';
+import { translateLiftName } from '$lib/helpers';
 import { db } from '$lib/server/db';
 import { loadCombinedActivity } from './activityInput.server';
 import { createStravaClient } from './client.server';
@@ -28,10 +29,19 @@ export const strava = config &&
 		})
 	};
 
-export const stravaViewOf = (sessionId: number): SyncView =>
-	syncView({
+export const stravaViewOf = (sessionId: number): SyncView => {
+	const upload = store.getUpload(sessionId);
+	// Only a queued upload can be held, and the lookup is skipped for the rest
+	const partner = upload?.status === 'pending' ? store.linkedOf(sessionId)?.partner : undefined;
+	const lift = partner && store.liftNameOf(partner.id);
+	return syncView({
 		enabled: strava !== undefined,
 		connected: store.getConnection() !== undefined,
-		upload: store.getUpload(sessionId),
+		upload,
+		partner:
+			partner && lift
+				? { label: translateLiftName(lift), completed: partner.completed }
+				: undefined,
 		nowMs: Date.now()
 	});
+};

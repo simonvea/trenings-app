@@ -258,6 +258,17 @@ describe('strava store', () => {
 			expect(linked?.partner).toBeUndefined();
 		});
 
+		it('when asking for the lift of a session, then its name is returned', () => {
+			// Arrange
+			const lift = db.prepare('SELECT name FROM lifts WHERE id = 1').get() as { name: string };
+
+			// Act
+			const name = store.liftNameOf(1);
+
+			// Assert
+			expect(name).toBe(lift.name);
+		});
+
 		it('when the session does not exist, then there is nothing', () => {
 			// Arrange
 			const sessionId = 99;
