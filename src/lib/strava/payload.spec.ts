@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildActivity, type ActivityInput } from './payload';
+import { buildActivity, combineActivities, type ActivityInput } from './payload';
 
 const start = new Date('2026-12-01T16:00:00Z');
 
@@ -238,6 +238,118 @@ describe('buildActivity', () => {
 
 			// Assert
 			expect(result).toEqual({ ok: false, error: 'Ingen sett å sende' });
+		});
+	});
+});
+
+describe('combineActivities', () => {
+	const squat = built();
+	const row = built({
+		sessionId: 8,
+		liftName: 'Barbell Row',
+		startTime: new Date('2026-12-01T17:00:00Z'),
+		durationSeconds: 1200,
+		mainSets: [{ reps: 5, weight: 60 }],
+		notes: 'Roing etterpå'
+	});
+
+	describe('given a squat session and a row session from the same day', () => {
+		it('when combined, then the sets of both are in one file in the order given', () => {
+			// Arrange
+			const parts = [squat, row];
+
+			// Act
+			const { file } = combineActivities(parts);
+
+			// Assert
+			expect(file.sets.map((s) => s.exercise_type)).toEqual([
+				'BARBELL_BACK_SQUAT',
+				'BARBELL_BACK_SQUAT',
+				'BARBELL_BACK_SQUAT',
+				'BENT_OVER_BARBELL_ROW'
+			]);
+		});
+
+		it('when combined, then the second starts when the first ended, whatever start time it had of its own', () => {
+			// Arrange
+			const parts = [squat, row];
+
+			// Act
+			const { file } = combineActivities(parts);
+
+			// Assert
+			expect(file.start_time).toBe('2026-12-01T16:00:00.000Z');
+			expect(file.sets.at(-1)?.start_time).toBe('2026-12-01T16:50:00.000Z');
+		});
+
+		it('when combined, then the elapsed time is both durations added', () => {
+			// Arrange
+			const parts = [squat, row];
+
+			// Act
+			const { file } = combineActivities(parts);
+
+			// Assert
+			expect(file.elapsed_time).toBe(3000 + 1200);
+		});
+
+		it('when combined, then the title names both lifts and the week type once', () => {
+			// Arrange
+			const parts = [squat, row];
+
+			// Act
+			const { name } = combineActivities(parts);
+
+			// Assert
+			expect(name).toBe('Styrke: Knebøy + Roing · 5/3/1+');
+		});
+
+		it('when combined, then the external id names both sessions', () => {
+			// Arrange
+			const parts = [squat, row];
+
+			// Act
+			const { externalId } = combineActivities(parts);
+
+			// Assert
+			expect(externalId).toBe('trenings-app-session-7-8');
+		});
+
+		it('when combined, then the descriptions are joined', () => {
+			// Arrange
+			const parts = [squat, row];
+
+			// Act
+			const { description } = combineActivities(parts);
+
+			// Assert
+			expect(description).toBe('Roing etterpå');
+		});
+	});
+
+	describe('given a single session', () => {
+		it('when combined, then it is returned as it was', () => {
+			// Arrange
+			const parts = [squat];
+
+			// Act
+			const combined = combineActivities(parts);
+
+			// Assert
+			expect(combined).toEqual(squat);
+		});
+	});
+
+	describe('given sessions from different week types', () => {
+		it('when combined, then the title lists each week type', () => {
+			// Arrange
+			const deload = built({ sessionId: 9, weekName: 'Deload' });
+
+			// Act
+			const { name } = combineActivities([squat, deload]);
+
+			// Assert
+			expect(name).toBe('Styrke: Knebøy + Knebøy · 5/3/1+ + Deload');
 		});
 	});
 });

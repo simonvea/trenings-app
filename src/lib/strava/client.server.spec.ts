@@ -18,6 +18,9 @@ const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 const activity: Activity = {
+	sessionIds: [1],
+	liftLabel: 'Knebøy',
+	weekName: '5/3/1+',
 	name: 'Styrke: Knebøy',
 	description: '',
 	externalId: 'trenings-app-session-7',

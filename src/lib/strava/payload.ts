@@ -43,6 +43,11 @@ export type StravaFile = {
 };
 
 export type Activity = {
+	// The sessions it covers, more than one when they were combined
+	sessionIds: number[];
+	// What the title is made of, kept so activities can be combined
+	liftLabel: string;
+	weekName: string;
 	name: string;
 	description: string;
 	externalId: string;
@@ -53,7 +58,11 @@ export type Activity = {
 const ESTIMATED_SECONDS_PER_SET = 60;
 const MAX_SET_DURATION_SECONDS = 45;
 
-export const externalIdOf = (sessionId: number): string => `trenings-app-session-${sessionId}`;
+export const externalIdOf = (sessionIds: number[]): string =>
+	`trenings-app-session-${sessionIds.join('-')}`;
+
+const titleOf = (liftLabels: string[], weekNames: string[]): string =>
+	`Styrke: ${liftLabels.join(' + ')} · ${weekNames.join(' + ')}`;
 
 type Planned = { exerciseType: string; reps: number; weight: number | undefined };
 
@@ -105,10 +114,14 @@ export const buildActivity = (input: ActivityInput): Result<Activity, string> =>
 		start_time: new Date(startMs + index * spacing * 1000).toISOString()
 	}));
 
+	const liftLabel = translateLiftName(input.liftName);
 	return ok({
-		name: `Styrke: ${translateLiftName(input.liftName)} · ${input.weekName}`,
+		sessionIds: [input.sessionId],
+		liftLabel,
+		weekName: input.weekName,
+		name: titleOf([liftLabel], [input.weekName]),
 		description: describeGaps(input.notes, unmapped, approximated),
-		externalId: externalIdOf(input.sessionId),
+		externalId: externalIdOf([input.sessionId]),
 		file: {
 			version: '1.0',
 			start_time: input.startTime.toISOString(),
@@ -127,3 +140,41 @@ const describeGaps = (notes: string | null, unmapped: string[], approximated: st
 	]
 		.filter(Boolean)
 		.join('\n');
+
+// Two sessions done in one visit to the gym as one activity: the parts follow each other, each
+// starting where the one before ended, however long they were logged to start apart.
+export const combineActivities = (parts: Activity[]): Activity => {
+	if (parts.length === 1) return parts[0];
+	const [first] = parts;
+	const sessionIds = parts.flatMap((p) => p.sessionIds);
+	const groupStartMs = Date.parse(first.file.start_time);
+
+	let offsetSeconds = 0;
+	const sets = parts.flatMap(({ file }) => {
+		const partStartMs = Date.parse(file.start_time);
+		const shifted = file.sets.map((set) => ({
+			...set,
+			start_time: new Date(
+				groupStartMs + offsetSeconds * 1000 + (Date.parse(set.start_time) - partStartMs)
+			).toISOString()
+		}));
+		offsetSeconds += file.elapsed_time;
+		return shifted;
+	});
+
+	return {
+		liftLabel: parts.map((p) => p.liftLabel).join(' + '),
+		weekName: [...new Set(parts.map((p) => p.weekName))].join(' + '),
+		name: titleOf(
+			parts.map((p) => p.liftLabel),
+			[...new Set(parts.map((p) => p.weekName))]
+		),
+		description: parts
+			.map((p) => p.description)
+			.filter(Boolean)
+			.join('\n'),
+		sessionIds,
+		externalId: externalIdOf(sessionIds),
+		file: { ...first.file, elapsed_time: offsetSeconds, sets }
+	};
+};

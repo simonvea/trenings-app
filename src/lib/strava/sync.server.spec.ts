@@ -12,6 +12,9 @@ import type { UploadState } from './upload';
 
 const NOW = 1_000_000_000_000;
 const activity: Activity = {
+	sessionIds: [1],
+	liftLabel: 'Knebøy',
+	weekName: '5/3/1+',
 	name: 'Styrke: Knebøy',
 	description: '',
 	externalId: 'trenings-app-session-1',
