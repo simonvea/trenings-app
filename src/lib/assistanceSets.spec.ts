@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLastTime, totalsOf } from './assistanceSets';
+import { formatLastTime, parseSetReps, totalsOf } from './assistanceSets';
 
 describe('totalsOf', () => {
 	describe('given the reps of each set', () => {
@@ -51,6 +51,43 @@ describe('formatLastTime', () => {
 
 			// Assert
 			expect(text).toBe('Sist 3 sett, 18 reps @ 20 kg');
+		});
+	});
+});
+
+describe('parseSetReps', () => {
+	describe('given the reps field of each set as typed on the phone', () => {
+		it('when all are whole numbers, then they are returned in order', () => {
+			// Arrange
+			const typed = ['7', '6', '5'];
+
+			// Act
+			const reps = parseSetReps(typed);
+
+			// Assert
+			expect(reps).toEqual([7, 6, 5]);
+		});
+
+		it('when a set was left empty or is zero, then it is skipped', () => {
+			// Arrange
+			const typed = ['7', '', '0', '5'];
+
+			// Act
+			const reps = parseSetReps(typed);
+
+			// Assert
+			expect(reps).toEqual([7, 5]);
+		});
+
+		it('when a value is not a whole number, then it is skipped', () => {
+			// Arrange
+			const typed = ['7.5', '1e400', '-3', 'abc', '6'];
+
+			// Act
+			const reps = parseSetReps(typed);
+
+			// Assert
+			expect(reps).toEqual([6]);
 		});
 	});
 });

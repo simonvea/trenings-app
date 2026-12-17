@@ -30,6 +30,7 @@ import { error, fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { translateLiftName } from '$lib/helpers';
 import { sql, transaction } from '$lib/server/db';
+import { parseSetReps } from '$lib/assistanceSets';
 import { addAssistanceWork, completeMainWorkout } from '$lib/server/transactions';
 
 type SessionDb = WorkoutSessionsDb &
@@ -91,10 +92,7 @@ export const actions = {
 		const assistance = data.getAll('assistance_slot').map((slot) => ({
 			exerciseId: Number(data.get(`${slot}`)),
 			weight: parseDecimal(String(data.get(`${slot}-weight`) ?? '')),
-			reps: data
-				.getAll(`${slot}-set`)
-				.map(Number)
-				.filter((reps) => reps > 0)
+			reps: parseSetReps(data.getAll(`${slot}-set`).map(String))
 		}));
 
 		// All or nothing: a partly saved session counts as completed, so the retry after an error
