@@ -117,13 +117,7 @@ export const actions = {
 
 			for (const { exerciseId, weight, reps } of assistance) {
 				if (!exerciseId || reps.length === 0) continue;
-				addAssistanceWork({
-					sessionId,
-					exerciseId,
-					sets: reps.length,
-					reps: reps.reduce((tot, curr) => tot + curr, 0),
-					weight
-				});
+				addAssistanceWork({ sessionId, exerciseId, repsPerSet: reps, weight });
 			}
 		});
 
