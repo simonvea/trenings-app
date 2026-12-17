@@ -21,3 +21,10 @@ export const formatLastTime = ({ sets, reps, weight, repsPerSet }: LastTime): st
 	const done = repsPerSet.length > 0 ? repsPerSet.join(' · ') : `${sets} sett, ${reps} reps`;
 	return `Sist ${done}${weight ? ` @ ${formatKg(weight)}` : ''}`;
 };
+
+// A guess for sessions logged before reps per set were stored; callers must say it is one
+export const evenSplit = ({ sets, reps }: AssistanceTotals): number[] =>
+	Array.from(
+		{ length: sets },
+		(_, index) => Math.floor(reps / sets) + (index < reps % sets ? 1 : 0)
+	).filter((setReps) => setReps > 0);
