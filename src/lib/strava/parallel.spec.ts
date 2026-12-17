@@ -120,10 +120,46 @@ describe('uploadPlan', () => {
 			expect(plan).toEqual({ kind: 'send', ids: [1] });
 		});
 
-		it('when the session itself was never queued, then it goes up by itself, so nothing claims the partner for it', () => {
+		it('when the session itself was never queued and the partner is held, then the held partner is sent by itself', () => {
 			// Arrange
 			const self = linked({ id: 1, upload: undefined });
-			const partner = linked({ id: 2 });
+			const partner = linked({ id: 2, upload: 'pending' });
+
+			// Act
+			const plan = uploadPlan(self, partner, 'completion');
+
+			// Assert
+			expect(plan).toEqual({ kind: 'send', ids: [2] });
+		});
+
+		it('when the session itself was never queued and the partner is not held, then it goes up by itself', () => {
+			// Arrange
+			const self = linked({ id: 1, upload: undefined });
+			const partner = linked({ id: 2, upload: 'done' });
+
+			// Act
+			const plan = uploadPlan(self, partner, 'completion');
+
+			// Assert
+			expect(plan).toEqual({ kind: 'send', ids: [1] });
+		});
+
+		it('when the person retries a pair that was left unconfirmed, then both go up as one again', () => {
+			// Arrange
+			const self = linked({ id: 1, upload: 'uploading' });
+			const partner = linked({ id: 2, upload: 'uploading' });
+
+			// Act
+			const plan = uploadPlan(self, partner, 'retry-by-user');
+
+			// Assert
+			expect(plan).toEqual({ kind: 'send', ids: [1, 2] });
+		});
+
+		it('when the app sends on completion and the partner is mid-upload, then it goes up by itself', () => {
+			// Arrange
+			const self = linked({ id: 1 });
+			const partner = linked({ id: 2, upload: 'uploading' });
 
 			// Act
 			const plan = uploadPlan(self, partner, 'completion');

@@ -25,11 +25,20 @@ export const uploadPlan = (
 	if (!partner) return alone;
 	if (!partner.completed) return intent === 'completion' ? { kind: 'wait' } : alone;
 	if (partner.completedDate !== self.completedDate) return alone;
-	// Without its own row the session would fail the whole group when the group is claimed
-	if (self.upload === undefined) return alone;
-	if (partner.upload !== 'pending' && partner.upload !== 'failed') return alone;
+	// Without its own row the session would fail the whole group when the group is claimed, but a
+	// partner held for it must not be left waiting for a send that never comes
+	if (self.upload === undefined)
+		return partner.upload === 'pending' ? { kind: 'send', ids: [partner.id] } : alone;
+	if (!isJoinable(partner.upload, intent)) return alone;
 	return { kind: 'send', ids: [self, partner].sort(byStart).map(({ id }) => id) };
 };
+
+// A pair left unconfirmed has both rows 'uploading'; a retry must send them together again
+// rather than split what may already be one activity on Strava
+const isJoinable = (upload: Linked['upload'], intent: SendIntent): boolean =>
+	upload === 'pending' ||
+	upload === 'failed' ||
+	(intent === 'retry-by-user' && upload === 'uploading');
 
 // A session without a recorded start goes last: its place in the day is unknown
 const byStart = (a: Linked, b: Linked): number => {
