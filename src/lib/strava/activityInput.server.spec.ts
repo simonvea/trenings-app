@@ -140,6 +140,25 @@ describe('loadActivityInput', () => {
 			]).toEqual([2026, 11, 1, 12]);
 		});
 
+		it('when another session without a start time was completed the same day, then this one starts an hour after noon', () => {
+			// Arrange
+			completedSquat({ startedAt: null });
+			db.exec('PRAGMA foreign_keys = OFF');
+			db.exec(`INSERT INTO workout_sessions (id, cycle_id, lift_id, week_number_in_cycle, week_template_id, planned_date, status, completed_date)
+				VALUES (2, 1, 2, 1, 1, '2026-12-02', 'completed', '2026-12-01')`);
+			db.exec(`INSERT INTO main_work (session_id, set_number, planned_weight, planned_reps, actual_weight, actual_reps, supplemental_done, training_max)
+				VALUES (2, 3, 60, 5, 60, 5, 0, 70)`);
+			db.exec('PRAGMA foreign_keys = ON');
+
+			// Act
+			const first = loadActivityInput(db, 1);
+			const second = loadActivityInput(db, 2);
+
+			// Assert
+			const hours = [first, second].map((r) => (r.ok ? r.value.startTime.getHours() : undefined));
+			expect(hours).toEqual([12, 13]);
+		});
+
 		it("when the main work has no training max, then the lift's current one is used", () => {
 			// Arrange
 			completedSquat();

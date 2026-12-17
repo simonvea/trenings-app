@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseStartedAt } from './startedAt';
+import { toIsoDate } from './date';
+import { fallbackStartTime, parseStartedAt } from './startedAt';
 
 describe('parseStartedAt', () => {
 	describe('given a session completed on 2026-12-01 and a clock at 18:00 that day', () => {
@@ -51,6 +52,46 @@ describe('parseStartedAt', () => {
 
 			// Assert
 			expect(startedAt).toBeNull();
+		});
+	});
+});
+
+describe('fallbackStartTime', () => {
+	describe('given sessions completed on 2026-11-13 without a recorded start time', () => {
+		const day = '2026-11-13';
+		const hoursOfDay = (nth: number): number => fallbackStartTime(day, nth).getHours();
+
+		it('when it is the first of the day, then it starts at noon', () => {
+			// Arrange
+			const nth = 0;
+
+			// Act
+			const hours = hoursOfDay(nth);
+
+			// Assert
+			expect(hours).toBe(12);
+		});
+
+		it('when it is the second of the day, then it starts an hour later so Strava does not see a duplicate', () => {
+			// Arrange
+			const nth = 1;
+
+			// Act
+			const hours = hoursOfDay(nth);
+
+			// Assert
+			expect(hours).toBe(13);
+		});
+
+		it('when there are more sessions than hours left in the day, then it stays on the same day', () => {
+			// Arrange
+			const nth = 30;
+
+			// Act
+			const start = fallbackStartTime(day, nth);
+
+			// Assert
+			expect(toIsoDate(start)).toBe(day);
 		});
 	});
 });

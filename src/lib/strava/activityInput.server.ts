@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { evenSplit } from '../assistanceSets';
-import { localNoon } from '../date';
 import { plannedMainSets } from '../mainSets';
 import { err, ok, type Result } from '../result';
+import { fallbackStartTime } from '../startedAt';
 import { supplementalWeight } from '../supplemental';
 import { buildActivity, type Activity, type ActivityInput } from './payload';
 
@@ -131,7 +131,10 @@ export const loadActivityInput = (
 
 	const startTime = session.started_at
 		? new Date(session.started_at)
-		: localNoon(session.completed_date);
+		: fallbackStartTime(
+				session.completed_date,
+				earlierSessionsWithoutStart(db, sessionId, session.completed_date)
+			);
 
 	return ok({
 		sessionId,
@@ -152,3 +155,14 @@ export const loadActivity = (db: DatabaseSync, sessionId: number): Result<Activi
 	const input = loadActivityInput(db, sessionId);
 	return input.ok ? buildActivity(input.value) : input;
 };
+
+// Sessions completed the same day that also get a fallback start, in the order they were logged
+const earlierSessionsWithoutStart = (db: DatabaseSync, sessionId: number, day: string): number =>
+	(
+		db
+			.prepare(
+				`SELECT COUNT(*) AS n FROM workout_sessions
+				 WHERE status = 'completed' AND completed_date = ? AND started_at IS NULL AND id < ?`
+			)
+			.get(day, sessionId) as { n: number }
+	).n;

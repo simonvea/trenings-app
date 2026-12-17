@@ -59,6 +59,28 @@ describe('parseUpload', () => {
 		});
 	});
 
+	it('when Strava reports a duplicate, then the message names the other activity without markup', () => {
+		// Arrange
+		const body = {
+			...processing,
+			error:
+				"trenings-app-session-24 duplicate of <a href='/activities/21381508899' target='_blank'>Styrke: Markl&oslash;ft &middot; 5/3/1+</a>"
+		};
+
+		// Act
+		const upload = parseUpload(body);
+
+		// Assert
+		expect(upload).toEqual({
+			ok: true,
+			value: {
+				kind: 'failed',
+				uploadId: 18291,
+				message: 'Duplikat av https://www.strava.com/activities/21381508899'
+			}
+		});
+	});
+
 	it.each([[null], [{}], [{ id: 'x' }]])(
 		'when the body is %j, then it is not understood',
 		(body) => {
