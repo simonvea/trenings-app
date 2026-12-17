@@ -169,6 +169,10 @@
 		margin: 0;
 	}
 
+	.strava button {
+		white-space: nowrap;
+	}
+
 	.strava.problem {
 		border-color: var(--danger);
 	}
