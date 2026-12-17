@@ -123,7 +123,9 @@ right.
   compose `ORIGIN` is `http://localhost:3000`). Unset: sync is off. The Strava app's callback domain
   must be `trening.opheimutvikling.no`. Connect on `/admin/strava`
 - Upload privacy follows the Strava account default: `/uploads` ignores a `visibility` parameter
-- `npm run strava:backfill` lists completed sessions never sent and prints their payloads;
+- `npm run build` also bundles `scripts/strava-backfill.ts` into `build/strava-backfill.mjs`, so it ships
+  in the image. On the server: `docker compose exec trenings-app node build/strava-backfill.mjs`, with
+  `--send` to upload. `npm run strava:backfill` runs the same bundle locally against `DB_URL`. It lists completed sessions never sent and prints their payloads;
   `-- --send` uploads them (`--since YYYY-MM-DD`, `--session <id>`). Sessions without a stored start
   time get noon on their day
 - **Never call the real Strava API from tests, scripts you run while developing, or review.** Use an

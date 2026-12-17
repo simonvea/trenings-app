@@ -1,10 +1,12 @@
 // Sends completed sessions that were never sent to Strava. Run by hand:
 //   npm run strava:backfill                    lists what would be sent, sends nothing
 //   npm run strava:backfill -- --send          uploads them, oldest first
+// On the server it runs inside the container, bundled into the image by `npm run build`:
+//   docker compose exec trenings-app node build/strava-backfill.mjs [--send]
 // Options: --since YYYY-MM-DD, --session <id>
 // Sending needs STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET and STRAVA_REDIRECT_URI and a connection
-// made on /admin/strava. Stop the app first or run it where it is not writing, since both use
-// the same SQLite file.
+// made on /admin/strava. It can run next to the app: both use the same SQLite file and the script
+// only writes for a moment after each upload.
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { loadActivity } from '../src/lib/strava/activityInput.server';
