@@ -9,7 +9,8 @@
 // only writes for a moment after each upload.
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
-import { loadActivity } from '../src/lib/strava/activityInput.server';
+import { loadCombinedActivity } from '../src/lib/strava/activityInput.server';
+import { groupForBackfill } from '../src/lib/strava/backfillGroups';
 import { createStravaClient } from '../src/lib/strava/client.server';
 import { stravaConfig } from '../src/lib/strava/config.server';
 import { createStravaStore } from '../src/lib/strava/db.server';
@@ -50,16 +51,20 @@ if (user_version < SCHEMA_VERSION_WITH_STRAVA) {
 
 const store = createStravaStore(db);
 const wanted = values.session === undefined ? undefined : Number(values.session);
-const ids = store
-	.unsentSessionIds({ since: values.since })
-	.filter((id) => wanted === undefined || id === wanted);
+const unsent = store
+	.unsentSessions({ since: values.since })
+	.filter((session) => wanted === undefined || session.id === wanted);
+// Sessions without a start time from the same day become one activity
+const groups = groupForBackfill(unsent);
 
-console.log(`${ids.length} completed session(s) not sent to Strava`);
+console.log(
+	`${unsent.length} completed session(s) not sent to Strava, as ${groups.length} activity(ies)`
+);
 
 if (!values.send) {
-	for (const id of ids) {
-		const activity = loadActivity(db, id);
-		console.log(`\n# session ${id}`);
+	for (const ids of groups) {
+		const activity = loadCombinedActivity(db, ids);
+		console.log(`\n# session ${ids.join(' + ')}`);
 		console.log(
 			activity.ok ? JSON.stringify(activity.value, null, 2) : `Nothing to send: ${activity.error}`
 		);
@@ -81,7 +86,7 @@ if (!store.getConnection()) {
 const sync = createSync({
 	store,
 	client: createStravaClient(config, fetch),
-	loadActivity: (id) => loadActivity(db, id),
+	loadActivity: (ids) => loadCombinedActivity(db, ids),
 	now: Date.now,
 	sleep,
 	log: console.error
@@ -89,12 +94,14 @@ const sync = createSync({
 
 // Strava allows 100 requests per 15 minutes, and a failure here is most likely one that would
 // repeat (revoked access, rate limit), so the first one ends the run
-for (const [index, id] of ids.entries()) {
+for (const [index, ids] of groups.entries()) {
 	if (index > 0) await sleep(DELAY_BETWEEN_UPLOADS_MS);
-	store.enqueue(id, Date.now());
-	await sync.syncSession(id);
-	const upload = store.getUpload(id);
-	console.log(`session ${id}: ${upload?.status}${upload?.error ? ` (${upload.error})` : ''}`);
+	for (const id of ids) store.enqueue(id, Date.now());
+	await sync.syncSessions(ids);
+	const upload = store.getUpload(ids[0]);
+	console.log(
+		`session ${ids.join(' + ')}: ${upload?.status}${upload?.error ? ` (${upload.error})` : ''}`
+	);
 	if (upload?.status === 'failed') {
 		console.error('Stopping. Retry that session from its page, then run this again.');
 		process.exit(1);
@@ -102,5 +109,5 @@ for (const [index, id] of ids.entries()) {
 }
 
 // Strava may still have been processing the last uploads when the loop moved on
-for (const id of ids) await sync.resolveUpload(id);
+for (const id of groups.flat()) await sync.resolveUpload(id);
 console.log('Done.');

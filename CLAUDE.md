@@ -127,7 +127,9 @@ right.
   in the image. On the server: `docker compose exec trenings-app node build/strava-backfill.mjs`, with
   `--send` to upload. `npm run strava:backfill` runs the same bundle locally against `DB_URL`. It lists completed sessions never sent and prints their payloads;
   `-- --send` uploads them (`--since YYYY-MM-DD`, `--session <id>`). Sessions without a stored start
-  time get noon on their day, an hour later for each further such session that day (Strava rejects two uploads with the same start time as duplicates)
+  time and the same day become one activity (`Styrke: Knebøy + Roing · 5/3/1+`, the second part
+  starting where the first ended); a session with a recorded start time is never combined. In the app
+  each session is its own activity; those without a start time get noon on their day, an hour later for each further such session that day (Strava rejects two uploads with the same start time as duplicates)
 - **Never call the real Strava API from tests, scripts you run while developing, or review.** Use an
   injected fake `fetch`; for a running app, preload a fake that answers strava.com requests locally
   (and do not leave real `STRAVA_*` values in a development `.env`)
