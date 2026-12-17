@@ -189,7 +189,7 @@ describe('strava store', () => {
 			store.enqueue(2, NOW);
 
 			// Act
-			const unsent = store.unsentSessionIds({});
+			const unsent = store.unsentSessions({}).map((s) => s.id);
 
 			// Assert
 			expect(unsent).toEqual([1]);
@@ -200,7 +200,7 @@ describe('strava store', () => {
 			const since = '2026-01-02';
 
 			// Act
-			const unsent = store.unsentSessionIds({ since });
+			const unsent = store.unsentSessions({ since }).map((s) => s.id);
 
 			// Assert
 			expect(unsent).toEqual([2]);

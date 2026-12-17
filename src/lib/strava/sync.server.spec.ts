@@ -242,6 +242,60 @@ describe('createSync', () => {
 		});
 	});
 
+	describe('given two queued sessions that go up as one activity', () => {
+		beforeEach(() => {
+			db.exec('PRAGMA foreign_keys = OFF');
+			db.exec(
+				`INSERT INTO workout_sessions (id, cycle_id, lift_id, week_number_in_cycle, week_template_id, planned_date, status, completed_date)
+				 VALUES (2, 1, 1, 1, 1, '2026-01-02', 'completed', '2026-01-01')`
+			);
+			db.exec('PRAGMA foreign_keys = ON');
+			store.enqueue(2, NOW);
+		});
+
+		it('when synced together, then Strava gets one upload and both sessions point at the activity', async () => {
+			// Arrange
+			const { client, calls } = fakeClient({ upload: [ok(ready)] });
+
+			// Act
+			await sync(client).syncSessions([1, 2]);
+
+			// Assert
+			expect(calls.filter((c) => c === 'upload')).toHaveLength(1);
+			expect([store.getUpload(1), store.getUpload(2)]).toMatchObject([
+				{ status: 'done', activityId: 55 },
+				{ status: 'done', activityId: 55 }
+			]);
+		});
+
+		it('when Strava refuses it, then both sessions failed', async () => {
+			// Arrange
+			const { client } = fakeClient({ upload: [error('unexpected', 'Strava svarte 500')] });
+
+			// Act
+			await sync(client).syncSessions([1, 2]);
+
+			// Assert
+			expect([store.getUpload(1)?.status, store.getUpload(2)?.status]).toEqual([
+				'failed',
+				'failed'
+			]);
+		});
+
+		it('when one of them is already being uploaded, then nothing is uploaded and the other is not left claimed', async () => {
+			// Arrange
+			store.claimUpload(2, NOW, { reclaimStale: false });
+			const { client, calls } = fakeClient({});
+
+			// Act
+			await sync(client).syncSessions([1, 2]);
+
+			// Assert
+			expect(calls).toEqual([]);
+			expect(store.getUpload(1)?.status).toBe('failed');
+		});
+	});
+
 	describe('given a token that is about to expire', () => {
 		beforeEach(() => {
 			store.updateTokens({

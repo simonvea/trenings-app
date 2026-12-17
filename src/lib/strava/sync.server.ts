@@ -9,8 +9,8 @@ import type { UploadState } from './upload';
 type Deps = {
 	store: StravaStore;
 	client: Pick<StravaClient, 'refresh' | 'upload' | 'getUpload'>;
-	// Builds the activity of a completed session, or says why there is nothing to send
-	loadActivity: (sessionId: number) => Result<Activity, string>;
+	// Builds one activity from completed sessions, or says why there is nothing to send
+	loadActivity: (sessionIds: number[]) => Result<Activity, string>;
 	now: () => number;
 	sleep: (ms: number) => Promise<void>;
 	log: (message: string) => void;
@@ -48,31 +48,34 @@ export const createSync = ({ store, client, loadActivity, now, sleep, log }: Dep
 		return refreshing;
 	};
 
-	const fail = (sessionId: number, error: StravaError): void =>
-		store.markFailed(sessionId, error.kind === 'auth' ? AUTH_ERROR : error.message, now());
+	const fail = (sessionIds: number[], error: StravaError): void =>
+		failAll(sessionIds, error.kind === 'auth' ? AUTH_ERROR : error.message);
 
-	// Records what Strava said and returns whether the upload is settled
-	const record = (sessionId: number, state: UploadState): boolean => {
+	const failAll = (sessionIds: number[], message: string): void =>
+		sessionIds.forEach((id) => store.markFailed(id, message, now()));
+
+	// Records what Strava said for every session in the upload and returns whether it is settled
+	const record = (sessionIds: number[], state: UploadState): boolean => {
 		switch (state.kind) {
 			case 'ready':
-				store.markDone(sessionId, state.activityId, now());
+				sessionIds.forEach((id) => store.markDone(id, state.activityId, now()));
 				return true;
 			case 'failed':
-				store.markFailed(sessionId, `Strava: ${state.message}`, now());
+				failAll(sessionIds, `Strava: ${state.message}`);
 				return true;
 			case 'processing':
-				store.markProcessing(sessionId, state.uploadId, now());
+				sessionIds.forEach((id) => store.markProcessing(id, state.uploadId, now()));
 				return false;
 		}
 	};
 
 	const pollUntilSettled = async (
-		sessionId: number,
+		sessionIds: number[],
 		token: string,
 		first: UploadState
 	): Promise<void> => {
 		let state = first;
-		for (let attempt = 0; !record(sessionId, state); attempt++) {
+		for (let attempt = 0; !record(sessionIds, state); attempt++) {
 			if (attempt === POLL_ATTEMPTS) return;
 			await sleep(POLL_DELAY_MS);
 			const next = await client.getUpload(token, state.uploadId);
@@ -82,40 +85,52 @@ export const createSync = ({ store, client, loadActivity, now, sleep, log }: Dep
 		}
 	};
 
-	const upload = async (sessionId: number, reclaimStale: boolean): Promise<void> => {
-		if (!store.claimUpload(sessionId, now(), { reclaimStale })) return;
+	const upload = async (sessionIds: number[], reclaimStale: boolean): Promise<void> => {
+		const claimed = sessionIds.filter((id) => store.claimUpload(id, now(), { reclaimStale }));
+		if (claimed.length === 0) return;
+		// One upload covers all of them, so it is all or nothing
+		if (claimed.length < sessionIds.length)
+			return failAll(claimed, 'Økta hører til en opplasting som allerede er i gang');
 		try {
-			const activity = loadActivity(sessionId);
-			if (!activity.ok) return store.markFailed(sessionId, activity.error, now());
+			const activity = loadActivity(sessionIds);
+			if (!activity.ok) return failAll(sessionIds, activity.error);
 
 			const token = await accessToken();
-			if (!token.ok) return fail(sessionId, token.error);
+			if (!token.ok) return fail(sessionIds, token.error);
 
 			const uploaded = await client.upload(token.value, activity.value);
-			// Without an answer the upload may or may not have reached Strava; leaving the row as
+			// Without an answer the upload may or may not have reached Strava; leaving the rows as
 			// 'uploading' lets the page say it is unconfirmed instead of claiming a failure
 			if (!uploaded.ok)
-				return uploaded.error.kind === 'network' ? undefined : fail(sessionId, uploaded.error);
+				return uploaded.error.kind === 'network' ? undefined : fail(sessionIds, uploaded.error);
 
-			await pollUntilSettled(sessionId, token.value, uploaded.value);
+			await pollUntilSettled(sessionIds, token.value, uploaded.value);
 		} catch (e) {
-			log(`Strava upload of session ${sessionId} failed: ${e instanceof Error ? e.message : e}`);
-			store.markFailed(sessionId, 'Uventet feil', now());
+			log(
+				`Strava upload of sessions ${sessionIds.join(', ')} failed: ${e instanceof Error ? e.message : e}`
+			);
+			failAll(sessionIds, 'Uventet feil');
 		}
 	};
 
-	return {
-		// Never throws: it runs after the response is sent, where nobody could handle an error
-		syncSession: async (
-			sessionId: number,
+	const sync = {
+		// Never throws: it runs after the response is sent, where nobody could handle an error.
+		// Several sessions go up as one activity.
+		syncSessions: async (
+			sessionIds: number[],
 			{ reclaimStale = false }: { reclaimStale?: boolean } = {}
 		): Promise<void> => {
 			try {
-				await upload(sessionId, reclaimStale);
+				await upload(sessionIds, reclaimStale);
 			} catch (e) {
-				log(`Strava sync of session ${sessionId} failed: ${e instanceof Error ? e.message : e}`);
+				log(
+					`Strava sync of sessions ${sessionIds.join(', ')} failed: ${e instanceof Error ? e.message : e}`
+				);
 			}
 		},
+
+		syncSession: (sessionId: number, options: { reclaimStale?: boolean } = {}): Promise<void> =>
+			sync.syncSessions([sessionId], options),
 
 		// One look at an upload Strava was still processing when we stopped waiting
 		resolveUpload: async (sessionId: number): Promise<void> => {
@@ -125,12 +140,13 @@ export const createSync = ({ store, client, loadActivity, now, sleep, log }: Dep
 				const token = await accessToken();
 				if (!token.ok) return;
 				const state = await client.getUpload(token.value, row.stravaUploadId);
-				if (state.ok) record(sessionId, state.value);
+				if (state.ok) record([sessionId], state.value);
 			} catch (e) {
 				log(`Strava check of session ${sessionId} failed: ${e instanceof Error ? e.message : e}`);
 			}
 		}
 	};
+	return sync;
 };
 
 export type StravaSync = ReturnType<typeof createSync>;

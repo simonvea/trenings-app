@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../server/migrations';
-import { loadActivityInput } from './activityInput.server';
+import { loadActivityInput, loadCombinedActivity } from './activityInput.server';
 
 describe('loadActivityInput', () => {
 	let db: DatabaseSync;
@@ -231,6 +231,43 @@ describe('loadActivityInput', () => {
 
 			// Assert
 			expect(result).toEqual({ ok: false, error: 'Økta er ikke fullført' });
+		});
+	});
+
+	describe('given two completed sessions from the same day', () => {
+		const secondSession = () => {
+			db.exec('PRAGMA foreign_keys = OFF');
+			db.exec(`INSERT INTO workout_sessions (id, cycle_id, lift_id, week_number_in_cycle, week_template_id, planned_date, status, completed_date, duration_seconds)
+				VALUES (2, 1, 2, 1, 1, '2026-12-02', 'completed', '2026-12-01', 600)`);
+			db.exec(`INSERT INTO main_work (session_id, set_number, planned_weight, planned_reps, actual_weight, actual_reps, supplemental_done, training_max)
+				VALUES (2, 3, 60, 5, 60, 5, 0, 70)`);
+			db.exec('PRAGMA foreign_keys = ON');
+		};
+
+		it('when combined, then one activity covers both sessions', () => {
+			// Arrange
+			completedSquat({ startedAt: null });
+			secondSession();
+
+			// Act
+			const result = loadCombinedActivity(db, [1, 2]);
+
+			// Assert
+			expect(result).toMatchObject({
+				ok: true,
+				value: { sessionIds: [1, 2], name: 'Styrke: Knebøy + Benkpress · 5+' }
+			});
+		});
+
+		it('when one of them cannot be loaded, then the whole upload is an error', () => {
+			// Arrange
+			completedSquat({ startedAt: null });
+
+			// Act
+			const result = loadCombinedActivity(db, [1, 99]);
+
+			// Assert
+			expect(result).toEqual({ ok: false, error: 'Fant ikke økta' });
 		});
 	});
 });

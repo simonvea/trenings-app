@@ -1,6 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { db } from '$lib/server/db';
-import { loadActivity } from './activityInput.server';
+import { loadCombinedActivity } from './activityInput.server';
 import { createStravaClient } from './client.server';
 import { stravaConfig } from './config.server';
 import { createStravaStore } from './db.server';
@@ -21,7 +21,7 @@ export const strava = config &&
 		sync: createSync({
 			store,
 			client,
-			loadActivity: (sessionId) => loadActivity(db, sessionId),
+			loadActivity: (sessionIds) => loadCombinedActivity(db, sessionIds),
 			now: Date.now,
 			sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 			log: (message) => console.error(message)

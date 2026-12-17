@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { UnsentSession } from './backfillGroups';
 import { STALE_UPLOAD_MS, type UploadRow, type UploadStatus } from './syncView';
 import type { Tokens } from './token';
 
@@ -131,17 +132,17 @@ export const createStravaStore = (db: DatabaseSync) => ({
 		).run(error, nowMs, sessionId);
 	},
 
-	unsentSessionIds: ({ since }: { since?: string }): number[] =>
+	unsentSessions: ({ since }: { since?: string }): UnsentSession[] =>
 		(
 			db
 				.prepare(
-					`SELECT s.id FROM workout_sessions s
+					`SELECT s.id, s.completed_date, s.started_at FROM workout_sessions s
 					 LEFT JOIN strava_uploads u ON u.session_id = s.id
 					 WHERE s.status = 'completed' AND u.session_id IS NULL AND s.completed_date >= ?
 					 ORDER BY s.completed_date, s.id`
 				)
-				.all(since ?? '') as { id: number }[]
-		).map((row) => row.id)
+				.all(since ?? '') as { id: number; completed_date: string; started_at: string | null }[]
+		).map((row) => ({ id: row.id, completedDate: row.completed_date, startedAt: row.started_at }))
 });
 
 export type StravaStore = ReturnType<typeof createStravaStore>;

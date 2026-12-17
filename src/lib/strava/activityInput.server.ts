@@ -4,7 +4,7 @@ import { plannedMainSets } from '../mainSets';
 import { err, ok, type Result } from '../result';
 import { fallbackStartTime } from '../startedAt';
 import { supplementalWeight } from '../supplemental';
-import { buildActivity, type Activity, type ActivityInput } from './payload';
+import { buildActivity, combineActivities, type Activity, type ActivityInput } from './payload';
 
 type SessionRow = {
 	status: string;
@@ -166,3 +166,17 @@ const earlierSessionsWithoutStart = (db: DatabaseSync, sessionId: number, day: s
 			)
 			.get(day, sessionId) as { n: number }
 	).n;
+
+// Sessions in the order given, which is the order they follow each other in the activity
+export const loadCombinedActivity = (
+	db: DatabaseSync,
+	sessionIds: number[]
+): Result<Activity, string> => {
+	const parts: Activity[] = [];
+	for (const id of sessionIds) {
+		const part = loadActivity(db, id);
+		if (!part.ok) return part;
+		parts.push(part.value);
+	}
+	return parts.length === 0 ? err('Ingen økter å sende') : ok(combineActivities(parts));
+};
