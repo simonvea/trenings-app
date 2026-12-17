@@ -2,6 +2,7 @@ import { err, ok, type Result } from '../result';
 import type { StravaClient, StravaError } from './client.server';
 import type { StravaStore } from './db.server';
 import type { Activity } from './payload';
+import { uploadPlan, type SendIntent } from './parallel';
 import { AUTH_ERROR } from './syncView';
 import { needsRefresh } from './token';
 import type { UploadState } from './upload';
@@ -131,6 +132,21 @@ export const createSync = ({ store, client, loadActivity, now, sleep, log }: Dep
 
 		syncSession: (sessionId: number, options: { reclaimStale?: boolean } = {}): Promise<void> =>
 			sync.syncSessions([sessionId], options),
+
+		// A session on its way out: held while the session it was done alongside is still open, and
+		// sent together with it once that is saved too. Never throws, like syncSessions.
+		sendCompleted: async (sessionId: number, intent: SendIntent): Promise<void> => {
+			try {
+				const linked = store.linkedOf(sessionId);
+				if (!linked) return;
+				const plan = uploadPlan(linked.self, linked.partner, intent);
+				if (plan.kind === 'wait') return;
+				// The person pressing the button has seen the upload as unconfirmed and accepts a duplicate
+				await sync.syncSessions(plan.ids, { reclaimStale: intent === 'retry-by-user' });
+			} catch (e) {
+				log(`Strava send of session ${sessionId} failed: ${e instanceof Error ? e.message : e}`);
+			}
+		},
 
 		// One look at an upload Strava was still processing when we stopped waiting
 		resolveUpload: async (sessionId: number): Promise<void> => {

@@ -296,6 +296,139 @@ describe('createSync', () => {
 		});
 	});
 
+	describe('given session 1 completed alongside session 2', () => {
+		const sentTogether: number[][] = [];
+
+		const syncing = (client: ReturnType<typeof fakeClient>['client']) =>
+			createSync({
+				store,
+				client,
+				loadActivity: (ids) => {
+					sentTogether.push(ids);
+					return ok(activity);
+				},
+				now: () => nowMs,
+				sleep: async () => {},
+				log: () => {}
+			});
+
+		const completeSession2 = (): void => {
+			db.exec(
+				`UPDATE workout_sessions SET status = 'completed', completed_date = '2026-01-01' WHERE id = 2`
+			);
+			store.enqueue(2, NOW);
+		};
+
+		beforeEach(() => {
+			sentTogether.length = 0;
+			db.exec('PRAGMA foreign_keys = OFF');
+			db.exec(
+				`INSERT INTO workout_sessions (id, cycle_id, lift_id, week_number_in_cycle, week_template_id, planned_date, status)
+				 VALUES (2, 1, 1, 1, 1, '2026-01-02', 'planned')`
+			);
+			db.exec('PRAGMA foreign_keys = ON');
+			db.exec('UPDATE workout_sessions SET parallel_session_id = 2 WHERE id = 1');
+		});
+
+		it('when session 1 is sent on completion and session 2 is still open, then nothing is uploaded and it stays pending', async () => {
+			// Arrange
+			const { client, calls } = fakeClient({ upload: [ok(ready)] });
+
+			// Act
+			await syncing(client).sendCompleted(1, 'completion');
+
+			// Assert
+			expect(calls).toEqual([]);
+			expect(store.getUpload(1)?.status).toBe('pending');
+		});
+
+		it('when session 2 is then completed, then both go up as one activity', async () => {
+			// Arrange
+			const { client, calls } = fakeClient({ upload: [ok(ready)] });
+			completeSession2();
+
+			// Act
+			await syncing(client).sendCompleted(2, 'completion');
+
+			// Assert
+			expect(sentTogether).toEqual([[1, 2]]);
+			expect(calls.filter((c) => c === 'upload')).toHaveLength(1);
+			expect([store.getUpload(1)?.status, store.getUpload(2)?.status]).toEqual(['done', 'done']);
+		});
+
+		it('when the person sends session 1 while session 2 is still open, then it goes up by itself', async () => {
+			// Arrange
+			const { client } = fakeClient({ upload: [ok(ready)] });
+
+			// Act
+			await syncing(client).sendCompleted(1, 'retry-by-user');
+
+			// Assert
+			expect(sentTogether).toEqual([[1]]);
+			expect(store.getUpload(1)?.status).toBe('done');
+		});
+
+		it('when the earlier attempt is retried after session 2 was completed, then the pair is sent, not session 1 alone', async () => {
+			// Arrange
+			const { client } = fakeClient({ upload: [ok(ready)] });
+			completeSession2();
+
+			// Act
+			await syncing(client).sendCompleted(1, 'completion');
+
+			// Assert
+			expect(sentTogether).toEqual([[1, 2]]);
+		});
+
+		it('when session 2 was already sent on its own, then session 1 goes up by itself', async () => {
+			// Arrange
+			const { client } = fakeClient({ upload: [ok(ready)] });
+			completeSession2();
+			store.claimUpload(2, NOW, { reclaimStale: false });
+			store.markDone(2, 77, NOW);
+
+			// Act
+			await syncing(client).sendCompleted(1, 'completion');
+
+			// Assert
+			expect(sentTogether).toEqual([[1]]);
+		});
+
+		it('when the link points both ways, then completing either still sends the pair once', async () => {
+			// Arrange
+			const { client, calls } = fakeClient({ upload: [ok(ready)] });
+			completeSession2();
+			db.exec('UPDATE workout_sessions SET parallel_session_id = 1 WHERE id = 2');
+
+			// Act
+			await syncing(client).sendCompleted(2, 'completion');
+			await syncing(client).sendCompleted(1, 'completion');
+
+			// Assert
+			expect(calls.filter((c) => c === 'upload')).toHaveLength(1);
+			expect(sentTogether).toEqual([[1, 2]]);
+		});
+
+		it('when the pair failed, then retrying from either session sends both again', async () => {
+			// Arrange
+			const { client } = fakeClient({
+				upload: [error('unexpected', 'Strava svarte 500'), ok(ready)]
+			});
+			completeSession2();
+			await syncing(client).sendCompleted(2, 'completion');
+
+			// Act
+			await syncing(client).sendCompleted(1, 'retry-by-user');
+
+			// Assert
+			expect(sentTogether).toEqual([
+				[1, 2],
+				[1, 2]
+			]);
+			expect([store.getUpload(1)?.status, store.getUpload(2)?.status]).toEqual(['done', 'done']);
+		});
+	});
+
 	describe('given a token that is about to expire', () => {
 		beforeEach(() => {
 			store.updateTokens({

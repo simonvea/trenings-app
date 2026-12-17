@@ -73,7 +73,7 @@ export const actions = {
 			// The first attempt may have died before it reached Strava
 			const upload = strava?.store.getUpload(sessionId);
 			if (upload && (upload.status === 'pending' || upload.status === 'failed'))
-				void strava?.sync.syncSession(sessionId);
+				void strava?.sync.sendCompleted(sessionId, 'completion');
 			return { success: true };
 		}
 		// The last main set is the one recorded: set 3, or set 4 in a 7th week
@@ -152,7 +152,7 @@ export const actions = {
 
 		// After the commit and not awaited: the phone should not wait for Strava, and the
 		// session is saved either way
-		void strava?.sync.syncSession(sessionId);
+		void strava?.sync.sendCompleted(sessionId, 'completion');
 
 		return { success: true };
 	},
@@ -164,7 +164,7 @@ export const actions = {
 
 		await strava.sync.resolveUpload(sessionId);
 		// The person pressing the button has seen the upload as unconfirmed and accepts a duplicate
-		await strava.sync.syncSession(sessionId, { reclaimStale: true });
+		await strava.sync.sendCompleted(sessionId, 'retry-by-user');
 		return { stravaSynced: true };
 	},
 
