@@ -6,6 +6,7 @@ const start = new Date('2026-12-01T16:00:00Z');
 const input = (overrides: Partial<ActivityInput> = {}): ActivityInput => ({
 	sessionId: 7,
 	liftName: 'Squat',
+	weekName: '5/3/1+',
 	startTime: start,
 	utcOffsetSeconds: 3600,
 	durationSeconds: 3000,
@@ -72,7 +73,7 @@ describe('buildActivity', () => {
 			expect(starts.at(-1)!).toBeLessThan(start.getTime() + 3000 * 1000);
 		});
 
-		it('when built, then the name is the Norwegian lift and the external id names the session', () => {
+		it('when built, then the name is the Norwegian lift and the week type, and the external id names the session', () => {
 			// Arrange
 			const overrides = {};
 
@@ -80,7 +81,7 @@ describe('buildActivity', () => {
 			const activity = built(overrides);
 
 			// Assert
-			expect(activity.name).toBe('Styrke: Knebøy');
+			expect(activity.name).toBe('Styrke: Knebøy · 5/3/1+');
 			expect(activity.externalId).toBe('trenings-app-session-7');
 		});
 

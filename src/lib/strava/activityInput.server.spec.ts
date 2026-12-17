@@ -49,6 +49,7 @@ describe('loadActivityInput', () => {
 				value: {
 					sessionId: 1,
 					liftName: 'Squat',
+					weekName: '5+',
 					durationSeconds: 3000,
 					mainSets: [
 						{ reps: 5, weight: 65 },

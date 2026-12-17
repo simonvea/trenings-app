@@ -116,7 +116,7 @@ right.
 
 - Completed sessions are uploaded as a JSON activity (`data_type=json`; Strava lists only fit/tcx/gpx
   in its docs, but the endpoint accepts JSON). Only work actually done is sent: no warmups and no
-  training max. The title is `Styrke: <lift>` (e.g. `Styrke: Knebøy`); the description is the
+  training max. The title is `Styrke: <lift> · <week type>` (e.g. `Styrke: Knebøy · 5/3/1+`); the description is the
   session's comment, then notes on exercises left out or estimated. Sets before the top set and the supplemental count as done as planned.
 - Env `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_REDIRECT_URI`
   (`https://trening.opheimutvikling.no/admin/strava/callback`; it cannot be derived because the

@@ -8,6 +8,8 @@ export type ActivityInput = {
 	sessionId: number;
 	// The seeded English name, which is also the key of the Strava exercise type
 	liftName: string;
+	// The week template, e.g. '5/3/1+' or 'Deload'
+	weekName: string;
 	startTime: Date;
 	utcOffsetSeconds: number;
 	durationSeconds: number | null;
@@ -104,7 +106,7 @@ export const buildActivity = (input: ActivityInput): Result<Activity, string> =>
 	}));
 
 	return ok({
-		name: `Styrke: ${translateLiftName(input.liftName)}`,
+		name: `Styrke: ${translateLiftName(input.liftName)} · ${input.weekName}`,
 		description: describeGaps(input.notes, unmapped, approximated),
 		externalId: externalIdOf(input.sessionId),
 		file: {

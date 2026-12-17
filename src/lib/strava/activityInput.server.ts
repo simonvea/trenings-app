@@ -13,6 +13,7 @@ type SessionRow = {
 	notes: string | null;
 	duration_seconds: number | null;
 	liftName: string;
+	weekName: string;
 	current_training_max: number;
 	set_1_percentage: number;
 	set_1_reps: number;
@@ -54,7 +55,7 @@ export const loadActivityInput = (
 	const session = db
 		.prepare(
 			`SELECT s.status, s.completed_date, s.started_at, s.notes, s.duration_seconds,
-			   lifts.name AS liftName, lifts.current_training_max,
+			   lifts.name AS liftName, week.name AS weekName, lifts.current_training_max,
 			   week.set_1_percentage, week.set_1_reps, week.set_2_percentage, week.set_2_reps,
 			   week.set_3_percentage, week.set_3_reps, week.set_4_percentage, week.set_4_reps,
 			   template.sets, template.reps, template.weight_calculation, template.fixed_percentage
@@ -135,6 +136,7 @@ export const loadActivityInput = (
 	return ok({
 		sessionId,
 		liftName: session.liftName,
+		weekName: session.weekName,
 		startTime,
 		// The server runs in Europe/Oslo, where the user trains
 		utcOffsetSeconds: -startTime.getTimezoneOffset() * 60,
