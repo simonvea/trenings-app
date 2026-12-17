@@ -68,6 +68,7 @@
 				{#if view.kind === 'sending'}
 					Sender til Strava …
 				{:else if view.kind === 'done'}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address on Strava, not a route of this app -->
 					Lagt ut på Strava · <a href={view.url} rel="external noreferrer">Åpne</a>
 				{:else if view.kind === 'unconfirmed'}
 					Sendt, men ikke bekreftet. Sjekk Strava før du prøver igjen.
