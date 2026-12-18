@@ -33,6 +33,7 @@ import { translateLiftName } from '$lib/helpers';
 import { sql, transaction } from '$lib/server/db';
 import { parseSetReps } from '$lib/assistanceSets';
 import { addAssistanceWork, completeMainWorkout } from '$lib/server/transactions';
+import { acceptedPartner } from '$lib/parallelSession';
 import { parseStartedAt } from '$lib/startedAt';
 import { strava, stravaViewOf } from '$lib/strava/app.server';
 
@@ -72,7 +73,7 @@ export const actions = {
 			// The first attempt may have died before it reached Strava
 			const upload = strava?.store.getUpload(sessionId);
 			if (upload && (upload.status === 'pending' || upload.status === 'failed'))
-				void strava?.sync.syncSession(sessionId);
+				void strava?.sync.sendCompleted(sessionId, 'completion');
 			return { success: true };
 		}
 		// The last main set is the one recorded: set 3, or set 4 in a 7th week
@@ -101,6 +102,17 @@ export const actions = {
 			completedDate,
 			new Date()
 		);
+		const sentPartner = parseWholeNumber(String(data.get('parallel_session_id') ?? ''));
+		const partner =
+			sql.get`SELECT status, completed_date FROM workout_sessions WHERE id = ${sentPartner}` as
+				| { status: string; completed_date: string | null }
+				| undefined;
+		const parallelSessionId = acceptedPartner(
+			sentPartner,
+			sessionId,
+			partner && { status: partner.status, completedDate: partner.completed_date },
+			completedDate
+		);
 
 		// Assistance work, one slot per planned exercise
 		const assistance = data.getAll('assistance_slot').map((slot) => ({
@@ -125,7 +137,8 @@ export const actions = {
 				trainingMax,
 				completedDate,
 				durationSeconds,
-				startedAt
+				startedAt,
+				parallelSessionId
 			});
 
 			for (const { exerciseId, weight, reps } of assistance) {
@@ -139,7 +152,7 @@ export const actions = {
 
 		// After the commit and not awaited: the phone should not wait for Strava, and the
 		// session is saved either way
-		void strava?.sync.syncSession(sessionId);
+		void strava?.sync.sendCompleted(sessionId, 'completion');
 
 		return { success: true };
 	},
@@ -151,7 +164,7 @@ export const actions = {
 
 		await strava.sync.resolveUpload(sessionId);
 		// The person pressing the button has seen the upload as unconfirmed and accepts a duplicate
-		await strava.sync.syncSession(sessionId, { reclaimStale: true });
+		await strava.sync.sendCompleted(sessionId, 'retry-by-user');
 		return { stravaSynced: true };
 	},
 

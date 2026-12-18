@@ -206,4 +206,78 @@ describe('strava store', () => {
 			expect(unsent).toEqual([2]);
 		});
 	});
+	describe('given sessions done alongside each other', () => {
+		beforeEach(() => {
+			db.exec(`UPDATE workout_sessions SET parallel_session_id = 2 WHERE id = 1`);
+			store.enqueue(1, NOW);
+		});
+
+		it('when looking up the session that holds the link, then its partner is the one it points at', () => {
+			// Arrange
+			const sessionId = 1;
+
+			// Act
+			const linked = store.linkedOf(sessionId);
+
+			// Assert
+			expect(linked?.self).toMatchObject({ id: 1, upload: 'pending', completed: true });
+			expect(linked?.partner).toMatchObject({ id: 2, upload: undefined });
+		});
+
+		it('when looking up the session the link points at, then its partner is the one holding it', () => {
+			// Arrange
+			const sessionId = 2;
+
+			// Act
+			const linked = store.linkedOf(sessionId);
+
+			// Assert
+			expect(linked?.partner).toMatchObject({ id: 1, upload: 'pending' });
+		});
+
+		it('when both point at each other, then each has the other as its partner', () => {
+			// Arrange
+			db.exec(`UPDATE workout_sessions SET parallel_session_id = 1 WHERE id = 2`);
+
+			// Act
+			const first = store.linkedOf(1);
+			const second = store.linkedOf(2);
+
+			// Assert
+			expect([first?.partner?.id, second?.partner?.id]).toEqual([2, 1]);
+		});
+
+		it('when the session is not linked and nothing points at it, then it has no partner', () => {
+			// Arrange
+			db.exec(`UPDATE workout_sessions SET parallel_session_id = NULL`);
+
+			// Act
+			const linked = store.linkedOf(1);
+
+			// Assert
+			expect(linked?.partner).toBeUndefined();
+		});
+
+		it('when asking for the lift of a session, then its name is returned', () => {
+			// Arrange
+			const lift = db.prepare('SELECT name FROM lifts WHERE id = 1').get() as { name: string };
+
+			// Act
+			const name = store.liftNameOf(1);
+
+			// Assert
+			expect(name).toBe(lift.name);
+		});
+
+		it('when the session does not exist, then there is nothing', () => {
+			// Arrange
+			const sessionId = 99;
+
+			// Act
+			const linked = store.linkedOf(sessionId);
+
+			// Assert
+			expect(linked).toBeUndefined();
+		});
+	});
 });

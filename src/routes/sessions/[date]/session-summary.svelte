@@ -69,6 +69,8 @@
 			<p role="status">
 				{#if view.kind === 'sending'}
 					Sender til Strava …
+				{:else if view.kind === 'waiting'}
+					Venter på {view.partner} – sendes til Strava som én økt når den er fullført.
 				{:else if view.kind === 'done'}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address on Strava, not a route of this app -->
 					Lagt ut på Strava · <a href={view.url} rel="external noreferrer">Åpne</a>
@@ -82,7 +84,12 @@
 					Ikke sendt til Strava: {view.reason}
 				{/if}
 			</p>
-			{#if view.kind === 'failed' || view.kind === 'stalled' || view.kind === 'unconfirmed' || view.kind === 'reconnect'}
+			{#if view.kind === 'waiting'}
+				<form method="POST" action="?/syncStrava" use:enhance>
+					<input type="hidden" name="session_id" value={sessionId} />
+					<button type="submit">Send nå</button>
+				</form>
+			{:else if view.kind === 'failed' || view.kind === 'stalled' || view.kind === 'unconfirmed' || view.kind === 'reconnect'}
 				<form method="POST" action="?/syncStrava" use:enhance>
 					<input type="hidden" name="session_id" value={sessionId} />
 					<button type="submit">Prøv igjen</button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearDrafts, readDraft, writeDraft, type DraftStorage } from './draft';
+import { clearDrafts, readDraft, readDrafts, writeDraft, type DraftStorage } from './draft';
 
 const memoryStorage = (entries: Record<string, string> = {}): DraftStorage => {
 	const map = new Map(Object.entries(entries));
@@ -127,5 +127,41 @@ describe('clearDrafts', () => {
 		expect(storage.getItem('session-1')).toBeNull();
 		expect(storage.getItem('session-1-assistance-1')).toBeNull();
 		expect(storage.getItem('session-12')).toBe('[]');
+	});
+});
+
+describe('readDrafts', () => {
+	describe('given drafts of two sessions, one of them broken, and an unrelated key', () => {
+		it('when reading with the session prefix, then the readable drafts come back with their keys', () => {
+			// Arrange
+			const storage = memoryStorage({
+				'session-1': '{"a":1}',
+				'session-2': 'not json',
+				'session-3-assistance-1': '2',
+				theme: '"dark"'
+			});
+
+			// Act
+			const drafts = readDrafts(storage, 'session-');
+
+			// Assert
+			expect(drafts).toEqual([
+				['session-1', { a: 1 }],
+				['session-3-assistance-1', 2]
+			]);
+		});
+	});
+
+	describe('given storage is unavailable', () => {
+		it('when reading, then there are no drafts', () => {
+			// Arrange
+			const storage = undefined;
+
+			// Act
+			const drafts = readDrafts(storage, 'session-');
+
+			// Assert
+			expect(drafts).toEqual([]);
+		});
 	});
 });

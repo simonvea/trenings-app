@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUTH_ERROR, STALE_UPLOAD_MS, syncView, type UploadRow } from './syncView';
+import { AUTH_ERROR, HOLD_MS, STALE_UPLOAD_MS, syncView, type UploadRow } from './syncView';
 
 const now = 1_000_000;
 const row = (overrides: Partial<UploadRow>): UploadRow => ({
@@ -140,6 +140,74 @@ describe('syncView', () => {
 
 			// Assert
 			expect(view).toEqual({ kind: 'reconnect' });
+		});
+	});
+	describe('given a session queued while the one done alongside it is still open', () => {
+		const base = { enabled: true, connected: true };
+		const open = { label: 'Roing', completed: false };
+
+		it('when it was queued a few minutes ago, then it waits for the other session', () => {
+			// Arrange
+			const input = {
+				...base,
+				upload: row({ updatedAt: now - 10 * 60 * 1000 }),
+				partner: open,
+				nowMs: now
+			};
+
+			// Act
+			const view = syncView(input);
+
+			// Assert
+			expect(view).toEqual({ kind: 'waiting', partner: 'Roing' });
+		});
+
+		it('when it has waited longer than the hold, then the upload is shown as not started', () => {
+			// Arrange
+			const input = {
+				...base,
+				upload: row({ updatedAt: now - HOLD_MS - 1 }),
+				partner: open,
+				nowMs: now
+			};
+
+			// Act
+			const view = syncView(input);
+
+			// Assert
+			expect(view).toEqual({ kind: 'stalled' });
+		});
+
+		it('when the other session is completed too, then the old rules apply', () => {
+			// Arrange
+			const input = {
+				...base,
+				upload: row({ updatedAt: now - STALE_UPLOAD_MS - 1 }),
+				partner: { ...open, completed: true },
+				nowMs: now
+			};
+
+			// Act
+			const view = syncView(input);
+
+			// Assert
+			expect(view).toEqual({ kind: 'stalled' });
+		});
+
+		it('when the upload is already failed, then the failure is shown, not the wait', () => {
+			// Arrange
+			const input = {
+				...base,
+				upload: row({ status: 'failed', error: 'Strava svarte 500' }),
+				partner: open,
+				nowMs: now
+			};
+
+			// Act
+			const view = syncView(input);
+
+			// Assert
+			expect(view).toEqual({ kind: 'failed', reason: 'Strava svarte 500' });
 		});
 	});
 });

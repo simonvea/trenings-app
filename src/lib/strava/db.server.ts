@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { UnsentSession } from './backfillGroups';
+import type { Linked } from './parallel';
 import { STALE_UPLOAD_MS, type UploadRow, type UploadStatus } from './syncView';
 import type { Tokens } from './token';
 
@@ -131,6 +132,57 @@ export const createStravaStore = (db: DatabaseSync) => ({
 			`UPDATE strava_uploads SET status = 'failed', error = ?, updated_at = ? WHERE session_id = ?`
 		).run(error, nowMs, sessionId);
 	},
+
+	// The session and the one it was done alongside. The link is recorded on whichever finished
+	// last, so it is followed in both directions.
+	linkedOf: (sessionId: number): { self: Linked; partner: Linked | undefined } | undefined => {
+		type Row = {
+			id: number;
+			status: string;
+			completed_date: string | null;
+			started_at: string | null;
+			parallel_session_id: number | null;
+			upload: UploadStatus | null;
+		};
+		const load = (id: number): Row | undefined =>
+			db
+				.prepare(
+					`SELECT s.id, s.status, s.completed_date, s.started_at, s.parallel_session_id, u.status AS upload
+					 FROM workout_sessions s LEFT JOIN strava_uploads u ON u.session_id = s.id
+					 WHERE s.id = ?`
+				)
+				.get(id) as Row | undefined;
+		const linkedFrom = (row: Row): Linked => ({
+			id: row.id,
+			completed: row.status === 'completed',
+			completedDate: row.completed_date,
+			startedAt: row.started_at,
+			upload: row.upload ?? undefined
+		});
+
+		const self = load(sessionId);
+		if (!self) return undefined;
+		const partnerId =
+			self.parallel_session_id ??
+			(
+				db
+					.prepare(
+						'SELECT id FROM workout_sessions WHERE parallel_session_id = ? ORDER BY id LIMIT 1'
+					)
+					.get(sessionId) as { id: number } | undefined
+			)?.id;
+		const partner = partnerId === undefined ? undefined : load(partnerId);
+		return { self: linkedFrom(self), partner: partner && linkedFrom(partner) };
+	},
+
+	liftNameOf: (sessionId: number): string | undefined =>
+		(
+			db
+				.prepare(
+					'SELECT l.name FROM workout_sessions s JOIN lifts l ON l.id = s.lift_id WHERE s.id = ?'
+				)
+				.get(sessionId) as { name: string } | undefined
+		)?.name,
 
 	unsentSessions: ({ since }: { since?: string }): UnsentSession[] =>
 		(
