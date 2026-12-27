@@ -23,7 +23,7 @@ const exerciseTypes: Record<string, string> = {
 	'Cable Row': 'SEATED_CABLE_ROW',
 	'Dumbbell Row': 'DUMBBELL_ROW',
 	'Face Pulls': 'FACE_PULL',
-	'Hammer Curls': 'HAMMER_CURL',
+	'Hammer Curls': 'DUMBBELL_HAMMER_CURL',
 	'Lat Pulldown': 'LAT_PULLDOWN',
 	'Pull-ups/Chin-ups': 'PULL_UP_GENERIC',
 	'Rear Delt Fly': 'DUMBBELL_REAR_DELT_FLY',
@@ -32,7 +32,10 @@ const exerciseTypes: Record<string, string> = {
 	'Dumbbell Bench Press': 'DUMBBELL_BENCH_PRESS',
 	'Incline Press': 'INCLINE_DUMBBELL_BENCH_PRESS',
 	'Push Ups': 'PUSH_UP_GENERIC',
-	'Tricep Extensions': 'TRICEPS_EXTENSION_GENERIC'
+	'Tricep Extensions': 'TRICEPS_EXTENSION_GENERIC',
+	'Tricep Pushdowns': 'CABLE_TRICEPS_PUSHDOWN',
+	'Cable External Rotation': 'FORTY_FIVE_DEGREE_CABLE_EXTERNAL_ROTATION',
+	'Shoulder internal rotation': 'SHOULDER_STABILITY_GENERIC'
 };
 
 export const stravaExerciseType = (name: string): string | undefined =>
