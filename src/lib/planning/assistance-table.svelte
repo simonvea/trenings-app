@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { groupExercises } from '$lib/assistanceExercises';
 	import type { AssistanceExerciseDb } from '$lib/types';
 	import type { AssistancePlan } from './types';
 
@@ -9,6 +10,8 @@
 	};
 
 	let { slots = $bindable(), exercises, liftName }: Props = $props();
+
+	const exerciseGroups = $derived(groupExercises(exercises));
 </script>
 
 <div class="table-wrap">
@@ -32,8 +35,12 @@
 					<td>
 						<select name="assistance_exercise" bind:value={slot.exerciseId}>
 							<option value={0}>Ingen</option>
-							{#each exercises as exercise (exercise.id)}
-								<option value={exercise.id}>{exercise.name}</option>
+							{#each exerciseGroups as group (group.title)}
+								<optgroup label={group.title}>
+									{#each group.exercises as exercise (exercise.id)}
+										<option value={exercise.id}>{exercise.name}</option>
+									{/each}
+								</optgroup>
 							{/each}
 						</select>
 					</td>
