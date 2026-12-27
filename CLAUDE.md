@@ -58,6 +58,8 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 - `src/lib/planning/` - Block planning: `schedule.ts` (pure session date planning), `blockForm.ts` (form parsing/validation), `db.server.ts` (planning queries)
 - `src/lib/assistanceSets.ts` - Pure: parse typed set reps (whole numbers only), totals, and the
   "Sist 7 · 6 · 5" last-time text
+- `src/lib/assistanceExercises.ts` - Pure: groups the exercise selects by category with Norwegian
+  titles, names sorted. A new `assistance_exercises.category` needs a title here, or it shows under "Annet"
 - `src/lib/strava/` - Strava sync. Pure: `payload.ts` (activity file from a performed session),
   `exerciseTypes.ts` (seeded exercise name to Strava `exercise_type`; a test fails when a seeded
   name has none), `token.ts`, `upload.ts`, `syncView.ts` (what the session page shows). Shell, all

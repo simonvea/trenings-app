@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { browserStorage, readDraft, writeDraft } from '$lib/draft';
+	import { groupExercises } from '$lib/assistanceExercises';
 	import { formatLastTime, type LastTime } from '$lib/assistanceSets';
 	import { parseWholeNumber } from '$lib/format';
 	import type { AssistanceExerciseDb } from '$lib/types';
@@ -27,6 +28,8 @@
 	};
 
 	const { name, draftKey, exercises, planned, onSetLogged }: Props = $props();
+
+	const exerciseGroups = $derived(groupExercises(exercises));
 
 	// Start from the plan; exercise and number of sets can still be changed during the session.
 	const plannedSets = (): string[] => Array.from({ length: planned.sets }, () => '');
@@ -94,8 +97,12 @@
 		bind:value={exerciseId}
 		onchange={() => loadLastTime(exerciseId)}
 	>
-		{#each exercises as exercise (exercise.id)}
-			<option value={exercise.id}>{exercise.name}</option>
+		{#each exerciseGroups as group (group.title)}
+			<optgroup label={group.title}>
+				{#each group.exercises as exercise (exercise.id)}
+					<option value={exercise.id}>{exercise.name}</option>
+				{/each}
+			</optgroup>
 		{/each}
 	</select>
 
