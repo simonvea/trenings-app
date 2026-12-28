@@ -52,7 +52,7 @@
 
 <h2 class="date">{formatDayHeading(todayDate)}</h2>
 
-<a class="card today" href={resolve('/sessions/[date]', { date: todayDate })}>
+<a class="card today" href={resolve(`/sessions/${todaySession?.id ?? todayDate}`)}>
 	{#if todaySession}
 		<span class="eyebrow">Dagens økt · {todaySession.weekName}</span>
 		<span class="lift">{todaySession.liftName}</span>
@@ -79,7 +79,7 @@
 		<ul class="card list">
 			{#each sessions as session (session.id)}
 				<li>
-					<a href={resolve('/sessions/[date]', { date: session.planned_date })}>
+					<a href={resolve('/sessions/[id=id]', { id: String(session.id) })}>
 						<span class="when">
 							<span class="weekday">{formatWeekdayShort(session.planned_date)}</span>
 							<span class="muted">{formatShortDate(session.planned_date)}</span>

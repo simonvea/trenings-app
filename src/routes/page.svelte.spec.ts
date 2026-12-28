@@ -43,7 +43,9 @@ describe('/+page.svelte', () => {
 			await expect
 				.element(page.getByRole('heading', { name: formatDayHeading(todayDate) }))
 				.toBeInTheDocument();
-			await expect.element(page.getByText('Start økt')).toBeInTheDocument();
+			await expect
+				.element(page.getByRole('link', { name: /Start økt/ }))
+				.toHaveAttribute('href', '/sessions/5');
 			await expect
 				.element(page.getByRole('link', { name: /Triumvirate/ }))
 				.toHaveAttribute('href', '/blocks/1');

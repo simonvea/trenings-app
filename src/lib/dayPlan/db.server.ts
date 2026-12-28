@@ -17,7 +17,7 @@ type EntryRow = {
 	note: string | null;
 };
 
-export type PlannedSession = { date: string; liftName: LiftName };
+export type PlannedSession = { id: number; date: string; liftName: LiftName };
 
 const toEntry = (row: EntryRow): DayPlanEntry => ({
 	start: row.start_time,
@@ -64,14 +64,21 @@ export function replaceDayPlan(weekday: Weekday, entries: DayPlanEntry[]): void 
 export function upcomingSessions(): PlannedSession[] {
 	const from = addDays(today(), -1);
 	const to = addDays(today(), 7);
-	const rows = sql.all`SELECT s.planned_date, l.name AS lift_name
+	const rows = sql.all`SELECT s.id, s.planned_date, l.name AS lift_name
 		FROM workout_sessions AS s
 		INNER JOIN lifts AS l ON l.id = s.lift_id
 		INNER JOIN cycles AS c ON c.id = s.cycle_id
 		INNER JOIN training_blocks AS b ON b.id = c.block_id
 		WHERE s.planned_date BETWEEN ${from} AND ${to}
-			AND b.completed_date IS NULL
 			AND s.status != 'skipped'
-		ORDER BY s.planned_date` as { planned_date: string; lift_name: string }[];
-	return rows.map((r) => ({ date: r.planned_date, liftName: translateLiftName(r.lift_name) }));
+		ORDER BY s.planned_date, b.completed_date IS NULL DESC` as {
+		id: number;
+		planned_date: string;
+		lift_name: string;
+	}[];
+	return rows.map((r) => ({
+		id: r.id,
+		date: r.planned_date,
+		liftName: translateLiftName(r.lift_name)
+	}));
 }

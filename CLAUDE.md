@@ -55,10 +55,10 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 
 - `src/lib/server/db.ts` - SQLite connection using Node.js DatabaseSync, runs migrations on startup, `transaction()` helper
 - `src/lib/server/migrations/NNN_*.sql` - Schema migrations, tracked with `PRAGMA user_version`. Add a new numbered file for schema changes; never edit an applied one
-- `src/lib/server/sessionByDate.ts` - Finds the session for a date. Dates are not unique: a block
-  completed early keeps its remaining sessions as `planned`, and a new block may reuse their dates.
-  The running block wins, and never-done sessions in completed blocks cannot be opened. Use this
-  instead of querying `planned_date` directly
+- `src/lib/server/sessionByDate.ts` - The session for a date, and the sessions before and after one.
+  Dates are not unique: a new block may reuse the dates of one completed early. `completeBlock` marks
+  the sessions left as `skipped`; the running block wins if a date still has two. Link to a session
+  by id wherever it is known, and use the date only for "what is on this day"
 - `src/lib/planning/` - Block planning: `schedule.ts` (pure session date planning), `blockForm.ts` (form parsing/validation), `db.server.ts` (planning queries)
 - `src/lib/assistanceSets.ts` - Pure: parse typed set reps (whole numbers only), totals, and the
   "Sist 7 · 6 · 5" last-time text
@@ -86,7 +86,8 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
   parsing/validation), `db.server.ts`. Pages in `src/routes/day/` use the `weekday` param
   matcher (`src/params/weekday.ts`): `/day` is today, `/day/[weekday]` that weekday's next
   date, `/day/[weekday]/edit` edits the weekday
-- `src/routes/sessions/[date]/` - Phone session logging; `training-max-check.svelte` is the
+- `src/routes/sessions/[date=isoDate]/` - Redirects to the session on that date, or shows a rest day
+- `src/routes/sessions/[id=id]/` - Phone session logging; `training-max-check.svelte` is the
   post-session TM card: "lower TM" after missed reps, and "raise TM" (or a hold note) on a lift's
   latest completed week-3 session of a leader/anchor cycle
 
@@ -107,7 +108,7 @@ right.
 3. On submit: `parseBlockForm` validates, `planBlock` computes cycles and session dates,
    `createBlock` inserts block, cycles, `block_assistance` and `workout_sessions` and writes the
    chosen training maxes in one transaction
-4. `/sessions/[date]` - shows main work, supplemental (hidden when the template has 0 sets) and
+4. `/sessions/[id]` - shows main work, supplemental (hidden when the template has 0 sets) and
    the block's planned assistance for that lift
 
 ### Deployment

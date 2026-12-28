@@ -53,7 +53,7 @@ describe('/day/+page.svelte', () => {
 			const data = {
 				title: 'Dagsplan',
 				plan,
-				sessions: [{ date: '2026-09-28', liftName: 'Knebøy' as const }]
+				sessions: [{ id: 42, date: '2026-09-28', liftName: 'Knebøy' as const }]
 			};
 
 			// Act
@@ -63,10 +63,10 @@ describe('/day/+page.svelte', () => {
 			const now = page.getByRole('region', { name: /Nå/ });
 			await expect
 				.element(now.getByRole('link', { name: 'Åpne økt' }))
-				.toHaveAttribute('href', '/sessions/2026-09-28');
+				.toHaveAttribute('href', '/sessions/42');
 			await expect
 				.element(page.getByRole('link', { name: 'Åpne økt · Knebøy' }))
-				.toHaveAttribute('href', '/sessions/2026-09-28');
+				.toHaveAttribute('href', '/sessions/42');
 			await expect.element(page.getByText(/Planlagt økt/)).not.toBeInTheDocument();
 		});
 
@@ -75,7 +75,7 @@ describe('/day/+page.svelte', () => {
 			const data = {
 				title: 'Dagsplan',
 				plan,
-				sessions: [{ date: '2026-09-28', liftName: 'Markløft' as const }]
+				sessions: [{ id: 42, date: '2026-09-28', liftName: 'Markløft' as const }]
 			};
 
 			// Act
@@ -84,7 +84,7 @@ describe('/day/+page.svelte', () => {
 			// Assert
 			await expect
 				.element(page.getByRole('link', { name: /Planlagt økt: Markløft/ }))
-				.toHaveAttribute('href', '/sessions/2026-09-28');
+				.toHaveAttribute('href', '/sessions/42');
 			const now = page.getByRole('region', { name: /Nå/ });
 			await expect.element(now.getByRole('link', { name: 'Åpne økt' })).not.toBeInTheDocument();
 		});

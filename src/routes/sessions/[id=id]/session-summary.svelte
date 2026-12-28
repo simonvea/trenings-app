@@ -11,7 +11,6 @@
 		completedDate: string | undefined;
 		durationSeconds: number | null;
 		notes: string | null;
-		date: string;
 		sessionId: number;
 		strava: SyncView | undefined;
 		mainWork: MainWorkDb[];
@@ -23,7 +22,6 @@
 		completedDate,
 		durationSeconds,
 		notes,
-		date,
 		sessionId,
 		strava,
 		mainWork,
@@ -49,7 +47,9 @@
 		let polls = 0;
 		const timer = setInterval(async () => {
 			if (++polls > MAX_POLLS) return clearInterval(timer);
-			const response = await fetch(resolve('/sessions/[date]/strava', { date })).catch(() => null);
+			const response = await fetch(
+				resolve('/sessions/[id=id]/strava', { id: String(sessionId) })
+			).catch(() => null);
 			if (response?.ok) polled = await response.json();
 		}, POLL_EVERY_MS);
 		return () => clearInterval(timer);
