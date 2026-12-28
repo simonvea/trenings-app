@@ -195,8 +195,13 @@ export function listCycleProgress(blockId: number): CycleProgress[] {
 		ORDER BY c.cycle_number_in_block` as CycleProgress[];
 }
 
+/** Completes the block. Its sessions not done yet are skipped, since a new block may reuse their dates. */
 export function completeBlock(blockId: number): void {
-	sql.run`UPDATE training_blocks SET completed_date = date('now') WHERE id = ${blockId}`;
+	transaction(() => {
+		sql.run`UPDATE training_blocks SET completed_date = date('now') WHERE id = ${blockId}`;
+		sql.run`UPDATE workout_sessions SET status = 'skipped'
+			WHERE status = 'planned' AND cycle_id IN (SELECT id FROM cycles WHERE block_id = ${blockId})`;
+	});
 }
 
 // Callers own the transaction, so a block and its training maxes are saved together
