@@ -31,7 +31,7 @@ import { error, fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { translateLiftName } from '$lib/helpers';
 import { db, sql, transaction } from '$lib/server/db';
-import { neighbouringSessionDates, sessionIdOnDate } from '$lib/server/sessionByDate';
+import { neighbouringSessions } from '$lib/server/sessionByDate';
 import { parseSetReps } from '$lib/assistanceSets';
 import { addAssistanceWork, completeMainWorkout } from '$lib/server/transactions';
 import { acceptedPartner } from '$lib/parallelSession';
@@ -191,23 +191,15 @@ export const actions = {
 } satisfies Actions;
 
 export const load: PageServerLoad = async ({ params }) => {
-	const { date } = params;
-	if (!isIsoDate(date)) error(404, 'Ugyldig dato');
-
-	// The arrows jump between training days rather than calendar days
-	const neighbours = neighbouringSessionDates(db, date);
-
-	const sessionId = sessionIdOnDate(db, date);
-	if (sessionId === undefined) return { title: 'Økt', ...neighbours };
-
 	const session =
 		sql.get`SELECT *, s.id AS session_id, s.notes AS session_notes, s.completed_date AS session_completed_date, lifts.name AS liftName, week.name AS weekName, template.name AS templateName FROM workout_sessions as s
 INNER JOIN lifts on lifts.id = s.lift_id
 INNER JOIN cycles on cycles.id = s.cycle_id
 LEFT JOIN supplemental_templates template on template.id = cycles.supplemental_template_id
 INNER JOIN week_templates as week on week.id = s.week_template_id
-WHERE s.id = ${sessionId}
-` as SessionDb;
+WHERE s.id = ${Number(params.id)}
+` as SessionDb | undefined;
+	if (!session) error(404, 'Fant ikke økta');
 
 	const exercises =
 		sql.all`SELECT * FROM assistance_exercises ORDER BY category, name` as AssistanceExerciseDb[];
@@ -357,6 +349,7 @@ LIMIT 1` as { weight: number; reps: number } | undefined;
 		stravaView: history ? stravaViewOf(session.session_id) : undefined,
 		trainingMax,
 		oneRepMax,
-		...neighbours
+		// The arrows jump between training days rather than calendar days
+		...neighbouringSessions(db, { date: session.planned_date, id: session.session_id })
 	};
 };

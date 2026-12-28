@@ -112,7 +112,9 @@
 			</span>
 			<span class="muted num">{formatDuration(status.remainingMinutes)} igjen</span>
 			{#if session && status.current === sessionOwner}
-				<a class="btn open-session" href={resolve('/sessions/[date]', { date })}>Åpne økt</a>
+				<a class="btn open-session" href={resolve('/sessions/[id=id]', { id: String(session.id) })}
+					>Åpne økt</a
+				>
 			{/if}
 			{#if status.next}
 				<span class="next">
@@ -141,7 +143,7 @@
 {/if}
 
 {#if session && !sessionOwner}
-	<a class="card session-row" href={resolve('/sessions/[date]', { date })}>
+	<a class="card session-row" href={resolve('/sessions/[id=id]', { id: String(session.id) })}>
 		<span>Planlagt økt: <strong>{session.liftName}</strong></span>
 		<span class="open">Åpne økt</span>
 	</a>
@@ -168,7 +170,9 @@
 					<strong>{entry.label}</strong>
 					{#if entry.note}<span class="muted">{entry.note}</span>{/if}
 					{#if session && entry === sessionOwner}
-						<a href={resolve('/sessions/[date]', { date })}>Åpne økt · {session.liftName}</a>
+						<a href={resolve('/sessions/[id=id]', { id: String(session.id) })}
+							>Åpne økt · {session.liftName}</a
+						>
 					{/if}
 				</span>
 				<span class="duration muted num">{duration(entry)}</span>

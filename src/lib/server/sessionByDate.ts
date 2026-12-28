@@ -1,16 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-// Completing a block early leaves its remaining sessions planned, on dates a new block may reuse
-const reachableSessions = `workout_sessions AS s
-	INNER JOIN cycles AS c ON c.id = s.cycle_id
-	INNER JOIN training_blocks AS b ON b.id = c.block_id
-	WHERE (b.completed_date IS NULL OR s.status = 'completed')`;
-
-/** The session to show for a date. The running block goes before finished ones. */
+/** The session to show for a date. The running block goes before completed ones. */
 export function sessionIdOnDate(db: DatabaseSync, date: string): number | undefined {
 	const row = db
 		.prepare(
-			`SELECT s.id FROM ${reachableSessions} AND s.planned_date = ?
+			`SELECT s.id FROM workout_sessions AS s
+			 INNER JOIN cycles AS c ON c.id = s.cycle_id
+			 INNER JOIN training_blocks AS b ON b.id = c.block_id
+			 WHERE s.planned_date = ? AND s.status != 'skipped'
 			 ORDER BY b.completed_date IS NULL DESC, s.id DESC
 			 LIMIT 1`
 		)
@@ -18,15 +15,27 @@ export function sessionIdOnDate(db: DatabaseSync, date: string): number | undefi
 	return row?.id;
 }
 
-export function neighbouringSessionDates(
+/**
+ * The sessions before and after a session, or around a date without one, passing over skipped
+ * ones. Ordered by date and then id, so sessions sharing a date are all reached.
+ */
+export function neighbouringSessions(
 	db: DatabaseSync,
-	date: string
-): { previousDate: string | null; nextDate: string | null } {
-	return db
+	{ date, id = 0 }: { date: string; id?: number }
+): { previousId: number | undefined; nextId: number | undefined } {
+	const previous = db
 		.prepare(
-			`SELECT
-				(SELECT MAX(s.planned_date) FROM ${reachableSessions} AND s.planned_date < ?) AS previousDate,
-				(SELECT MIN(s.planned_date) FROM ${reachableSessions} AND s.planned_date > ?) AS nextDate`
+			`SELECT id FROM workout_sessions
+			 WHERE (planned_date, id) < (?, ?) AND status != 'skipped'
+			 ORDER BY planned_date DESC, id DESC LIMIT 1`
 		)
-		.get(date, date) as { previousDate: string | null; nextDate: string | null };
+		.get(date, id) as { id: number } | undefined;
+	const next = db
+		.prepare(
+			`SELECT id FROM workout_sessions
+			 WHERE (planned_date, id) > (?, ?) AND status != 'skipped'
+			 ORDER BY planned_date, id LIMIT 1`
+		)
+		.get(date, id) as { id: number } | undefined;
+	return { previousId: previous?.id, nextId: next?.id };
 }

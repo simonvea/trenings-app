@@ -37,7 +37,7 @@
 		<span>Hjem</span>
 	</a>
 	<a
-		href={resolve('/sessions/[date]', { date: todayDate })}
+		href={resolve('/sessions/[date=isoDate]', { date: todayDate })}
 		aria-current={current(page.url.pathname.startsWith('/sessions'))}
 	>
 		{#if withIcons}

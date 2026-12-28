@@ -26,7 +26,8 @@ type UpcomingSessionRow = Pick<WorkoutSessionsDb, 'id' | 'planned_date' | 'statu
 export const load: PageServerLoad = async () => {
 	// A week back, so missed sessions can still be reached. The server clock may be UTC,
 	// so the client decides which of these are past, today and upcoming.
-	// A completed session keeps the training max it was done at.
+	// A completed session keeps the training max it was done at. The running block goes first on a
+	// date it shares with a completed one.
 	const rows = sql.all`SELECT s.id, s.planned_date, s.status, l.name AS lift_name,
 		COALESCE((SELECT mw.training_max FROM main_work AS mw WHERE mw.session_id = s.id ORDER BY mw.id DESC LIMIT 1), l.current_training_max) AS training_max, w.name AS week_name, c.cycle_type, w.set_3_percentage, w.set_3_reps,
 		w.set_4_percentage, w.set_4_reps
@@ -35,8 +36,8 @@ export const load: PageServerLoad = async () => {
 	INNER JOIN week_templates AS w ON w.id = s.week_template_id
 	INNER JOIN cycles AS c ON c.id = s.cycle_id
 	INNER JOIN training_blocks AS b ON b.id = c.block_id
-	WHERE s.planned_date >= date('now', '-7 day') AND b.completed_date IS NULL
-	ORDER BY s.planned_date
+	WHERE s.planned_date >= date('now', '-7 day') AND s.status != 'skipped'
+	ORDER BY s.planned_date, b.completed_date IS NULL DESC
 	LIMIT 12` as UpcomingSessionRow[];
 
 	const upcoming: UpcomingSession[] = rows.map((row) => {
