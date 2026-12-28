@@ -30,7 +30,8 @@ import type {
 import { error, fail, type Actions } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { translateLiftName } from '$lib/helpers';
-import { sql, transaction } from '$lib/server/db';
+import { db, sql, transaction } from '$lib/server/db';
+import { neighbouringSessionDates, sessionIdOnDate } from '$lib/server/sessionByDate';
 import { parseSetReps } from '$lib/assistanceSets';
 import { addAssistanceWork, completeMainWorkout } from '$lib/server/transactions';
 import { acceptedPartner } from '$lib/parallelSession';
@@ -193,23 +194,20 @@ export const load: PageServerLoad = async ({ params }) => {
 	const { date } = params;
 	if (!isIsoDate(date)) error(404, 'Ugyldig dato');
 
+	// The arrows jump between training days rather than calendar days
+	const neighbours = neighbouringSessionDates(db, date);
+
+	const sessionId = sessionIdOnDate(db, date);
+	if (sessionId === undefined) return { title: 'Økt', ...neighbours };
+
 	const session =
 		sql.get`SELECT *, s.id AS session_id, s.notes AS session_notes, s.completed_date AS session_completed_date, lifts.name AS liftName, week.name AS weekName, template.name AS templateName FROM workout_sessions as s
 INNER JOIN lifts on lifts.id = s.lift_id
 INNER JOIN cycles on cycles.id = s.cycle_id
 LEFT JOIN supplemental_templates template on template.id = cycles.supplemental_template_id
 INNER JOIN week_templates as week on week.id = s.week_template_id
- where planned_date = ${date}
+WHERE s.id = ${sessionId}
 ` as SessionDb;
-
-	// The arrows jump between training days rather than calendar days
-	const { previous_date } = sql.get`SELECT MAX(planned_date) AS previous_date FROM workout_sessions
-WHERE planned_date < ${date}` as { previous_date: string | null };
-	const { next_date } = sql.get`SELECT MIN(planned_date) AS next_date FROM workout_sessions
-WHERE planned_date > ${date}` as { next_date: string | null };
-	const neighbours = { previousDate: previous_date, nextDate: next_date };
-
-	if (!session) return { title: 'Økt', ...neighbours };
 
 	const exercises =
 		sql.all`SELECT * FROM assistance_exercises ORDER BY category, name` as AssistanceExerciseDb[];

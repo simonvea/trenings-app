@@ -55,6 +55,10 @@ The app uses SQLite with a comprehensive schema for tracking 5/3/1 powerlifting 
 
 - `src/lib/server/db.ts` - SQLite connection using Node.js DatabaseSync, runs migrations on startup, `transaction()` helper
 - `src/lib/server/migrations/NNN_*.sql` - Schema migrations, tracked with `PRAGMA user_version`. Add a new numbered file for schema changes; never edit an applied one
+- `src/lib/server/sessionByDate.ts` - Finds the session for a date. Dates are not unique: a block
+  completed early keeps its remaining sessions as `planned`, and a new block may reuse their dates.
+  The running block wins, and never-done sessions in completed blocks cannot be opened. Use this
+  instead of querying `planned_date` directly
 - `src/lib/planning/` - Block planning: `schedule.ts` (pure session date planning), `blockForm.ts` (form parsing/validation), `db.server.ts` (planning queries)
 - `src/lib/assistanceSets.ts` - Pure: parse typed set reps (whole numbers only), totals, and the
   "Sist 7 · 6 · 5" last-time text

@@ -1,5 +1,6 @@
 import { isIsoDate } from '$lib/date';
-import { sql } from '$lib/server/db';
+import { db } from '$lib/server/db';
+import { sessionIdOnDate } from '$lib/server/sessionByDate';
 import { strava, stravaViewOf } from '$lib/strava/app.server';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -8,11 +9,9 @@ import type { RequestHandler } from './$types';
 // Strava was still processing when the request that sent it stopped waiting.
 export const GET: RequestHandler = async ({ params }) => {
 	if (!isIsoDate(params.date)) error(404, 'Ugyldig dato');
-	const session = sql.get`SELECT id FROM workout_sessions WHERE planned_date = ${params.date}` as
-		| { id: number }
-		| undefined;
-	if (!session) error(404, 'Fant ikke økta');
+	const sessionId = sessionIdOnDate(db, params.date);
+	if (sessionId === undefined) error(404, 'Fant ikke økta');
 
-	await strava?.sync.resolveUpload(session.id);
-	return json(stravaViewOf(session.id));
+	await strava?.sync.resolveUpload(sessionId);
+	return json(stravaViewOf(sessionId));
 };

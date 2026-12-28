@@ -11,7 +11,11 @@ import { sql } from '$lib/server/db';
 
 type Cycle = TrainingCycleDb &
 	SupplementalTemplateDb &
-	TrainingBlockDb & { block_name: string; template_name: string };
+	TrainingBlockDb & {
+		block_name: string;
+		block_completed_date: string | null;
+		template_name: string;
+	};
 
 export type Session = WeekTemplateDb & {
 	lift_name: string;
@@ -27,7 +31,8 @@ export type Session = WeekTemplateDb & {
 export const load: PageServerLoad = async ({ params }) => {
 	const cycleId = params.id;
 
-	const cycle = sql.get`SELECT *, tb.name AS block_name, st.name AS template_name FROM cycles AS c
+	const cycle =
+		sql.get`SELECT *, tb.name AS block_name, tb.completed_date AS block_completed_date, st.name AS template_name FROM cycles AS c
      INNER JOIN training_blocks as tb ON tb.id = c.block_id
      LEFT JOIN supplemental_templates AS st on st.id = c.supplemental_template_id
 where c.id = ${cycleId}` as Cycle;

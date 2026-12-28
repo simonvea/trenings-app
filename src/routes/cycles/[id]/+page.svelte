@@ -19,6 +19,10 @@
 		)
 	);
 
+	// Sessions open by date, which a newer block may have taken over
+	const canOpen = (session: Session): boolean =>
+		!cycle.block_completed_date || session.status === 'completed';
+
 	type PlannedSet = { reps: number; percentage: number };
 	const setsOf = (session: Session): PlannedSet[] =>
 		[
@@ -61,10 +65,13 @@
 		</h2>
 		<div class="sessions">
 			{#each sessions as session (session.session_id)}
-				<a
+				<svelte:element
+					this={canOpen(session) ? 'a' : 'div'}
 					class="card session"
 					class:done={session.status === 'completed'}
-					href={resolve('/sessions/[date]', { date: session.planned_date })}
+					href={canOpen(session)
+						? resolve('/sessions/[date]', { date: session.planned_date })
+						: undefined}
 				>
 					<span class="head">
 						<strong>{translateLiftName(session.lift_name)}</strong>
@@ -90,7 +97,7 @@
 					{#if session.status === 'completed'}
 						<span class="status">Fullført</span>
 					{/if}
-				</a>
+				</svelte:element>
 			{/each}
 		</div>
 	</section>
